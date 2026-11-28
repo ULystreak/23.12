@@ -5,24 +5,38 @@
    { destruir() }. api = { conteudo, amb, som, rolagem, fundo, gsap, recursos,
    fechar(), aberto }.
    A folha vira um corredor de fábrica em 3D (poppy/corredor.js), num canvas
-   próprio dentro do fundo do pergaminho. A rolagem não move o texto: move a
-   câmera, com amortecimento. Cada bloco do content.js é uma PARADA do corredor;
-   o HTML de cada parada (cartaz, monitor de tubo, etiqueta) fica num palco
-   preso à janela e é projetado, quadro a quadro, no ponto do mundo em que o
-   suporte está pendurado: chega pequeno na névoa, para no foco em tamanho real
-   e é recolhido para o teto quando ela passa.
+   próprio dentro do fundo do pergaminho. O capítulo anda como um filminho, em
+   PASSOS: a folha não rola. Cada bloco do content.js é uma PARADA do corredor;
+   a câmera vai sozinha, no tempo, de uma parada à seguinte, pousa e espera o
+   toque em "Avançar" (ou "Voltar", que refaz o caminho ao contrário). O HTML
+   de cada parada (cartaz, monitor de tubo, etiqueta) fica num palco do tamanho
+   da janela e é projetado no ponto do mundo em que o suporte está pendurado:
+   chega pequeno na névoa, para no foco em tamanho real e é recolhido para o
+   teto quando ela passa. Com a câmera pousada nada é escrito no DOM: só o
+   canvas segue desenhando (lâmpadas, esteira, poeira).
+   Todas as paradas contam como passo (as mãos, a fita e a esteira têm o que
+   ver); só a esteira sem etiquetas é passagem: a câmera cruza direto.
    Sem WebGL (?webgl=0, html.sem-webgl) ou com movimento reduzido, a classe
-   `pp-plano` troca tudo por uma coluna 2D com os mesmos textos, na mesma ordem.
+   `pp-plano` mostra uma parada de cada vez, em 2D, com os mesmos botões: a
+   troca é um fade curto, sem viagem.
+   Estado para fora: data-passo (0 … n-1) e data-viagem (enquanto a câmera
+   anda), na raiz e em <html>. api.progresso(p) leva o fio da folha;
+   rolagem.aoIrPara() faz o capítulo pular para a primeira ou a última parada.
    Classes de estado postas aqui: aguardando, pp-plano, foco, pp-chegou,
-   guardando (raiz); visivel (rótulo do OSD).
+   pp-direto, guardando (raiz); visivel (rótulo do OSD e botões dos passos).
    ========================================================================== */
 
-import { carregarImagem, clamp, el, espera, svg } from '../nucleo/util.js';
+import { carregarImagem, clamp, el, espera, lerp, svg } from '../nucleo/util.js';
 import { criarCorredor, D, DF, OLHO } from './poppy/corredor.js';
 
-const PASSO = 0.86; // quanto de rolagem (em alturas de janela) separa duas paradas
 const PRAZO_IMAGENS = 7000;
-const AMORTECE = 6.5;
+const VIAGEM_PERTO = 1.8; // s: de uma parada à vizinha
+const VIAGEM_LONGE = 2.6; // s: o teto, quando o trecho cruza uma passagem
+const TROCA = 0.26; // s: na versão plana não há viagem, só um fade curto
+const ASSENTA = 0.22; // s: entre a câmera pousar e os botões aparecerem
+const ABERTURA = 1.05; // s: a placa do título cai antes do primeiro "Avançar"
+const PLAY = 3600; // ms que o PLAY fica na tela depois de pousar
+const TIQUE_CONTADOR = 0.07; // s: o contador da fita, durante a viagem, anda aos saltos
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const suave = (a, b, x) => {
@@ -57,13 +71,12 @@ function relogio(s) {
   return `${Math.floor(t / 3600)}:${dois(Math.floor(t / 60) % 60)}:${dois(t % 60)}`;
 }
 
-/** A câmera anda entre as paradas e quase para em cada uma: dá tempo de ler. */
-function caminho(s, n) {
-  const i = Math.round(s);
-  const f = s - i;
-  const u = i + Math.sign(f) * 0.5 * Math.pow(Math.abs(f) * 2, 3.4);
-  return clamp(u, 0, n - 1);
-}
+/** O andar da câmera num trecho: sai devagar, anda e pousa devagar (0 … 1). */
+const macio = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+
+// Os ícones dos passos são os do videocassete: avanço e retrocesso.
+const ICONE_AVANCAR = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="cheio" d="M4.5 6.6v10.8L12 12zM12.5 6.6v10.8L20 12z"/></svg>';
+const ICONE_VOLTAR = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="cheio" d="M19.5 6.6v10.8L12 12zM11.5 6.6v10.8L4 12z"/></svg>';
 
 export const capitulo = {
   id: 'poppy',
@@ -137,7 +150,9 @@ export const capitulo = {
         const itens = (Array.isArray(b.itens) ? b.itens : []).map(texto).filter(Boolean);
         parada('esteira', 'section', 'pp-e-esteira', el('ul', 'pp-corpo pp-tags',
           itens.map((t, k) => el('li', { class: `pp-tag pp-v${k % 4}`, style: `--i:${k}` }, el('span', { texto: t })))),
-        { desvio: -0.45, olhar: -0.2, ox: -0.3, so2d: !itens.length });
+        // Sem etiquetas não há o que ver ali: a câmera cruza direto. Com elas, o
+        // "Avançar" espera a última cair no fio.
+        { desvio: -0.45, olhar: -0.2, ox: -0.3, so2d: !itens.length, passagem: !itens.length, assenta: 0.4 + itens.length * 0.11 });
       }
     });
 
@@ -154,7 +169,45 @@ export const capitulo = {
     botao.addEventListener('touchstart', () => {}, { passive: true }); // sem isto o :active não acende no iPhone
     parada('fim', 'footer', 'pp-e-fim', el('div', 'pp-corpo', [el('i', { class: 'pp-no', 'aria-hidden': 'true' }), botao]));
     const n = paradas.length;
-    const fim = paradas[n - 1];
+
+    /* ---- os passos: onde a câmera para -------------------------------------------- */
+    const pontos = []; // o índice (em `paradas`) de cada parada em que ela para
+    paradas.forEach((p, i) => { if (!p.passagem) pontos.push(i); });
+    const N = pontos.length;
+    const uIni = pontos[0];
+    const uFim = pontos[N - 1];
+    const ritmo = Number(amb.rapido) > 0 ? Number(amb.rapido) : 1;
+    let passo = 0; // a parada em que ela está (ou para onde vai), índice em `pontos`
+    let viagem = null; // { de, para, dur, t }: a câmera andando
+    let assenta = Infinity; // s até os botões aparecerem; Infinity: a fita ainda não começou
+    let pronto = false; // os botões estão na tela
+    let focoEm = null; // quem recebe o foco quando os botões voltam
+    let porPonteiro = !!amb.toque; // o último gesto foi toque ou mouse: o foco não é mexido
+    let u = uIni; // onde a câmera está (0 … n-1, fracionário)
+    let sujo = 2; // quadros em que o HTML ainda precisa ser reposicionado
+
+    const rotPassos = c.passos && typeof c.passos === 'object' ? c.passos : {};
+    const textoVoltar = texto(rotPassos.voltar) || 'Voltar';
+    const avancarBt = el('button', {
+      type: 'button',
+      class: 'ui-pilula pp-avancar',
+      'data-acao': 'avancar-capitulo',
+      'data-tom': 'fio',
+      'aria-hidden': 'true',
+      disabled: true,
+    }, [el('span', { texto: texto(rotPassos.avancar) || 'Avançar' }), svg(ICONE_AVANCAR)]);
+    const voltarBt = el('button', {
+      type: 'button',
+      class: 'ui-redondo pp-voltar',
+      'data-acao': 'voltar-capitulo',
+      'data-tom': 'noite',
+      'aria-label': textoVoltar,
+      title: textoVoltar,
+      'aria-hidden': 'true',
+      disabled: true,
+    }, svg(ICONE_VOLTAR));
+    botao.disabled = true; // só na última parada
+    const passos = el('div', 'pp-passos', [avancarBt, voltarBt]);
 
     /* ---- a camada do videocassete e o palco -------------------------------------- */
     const modoEl = el('span', 'pp-modo');
@@ -164,15 +217,19 @@ export const capitulo = {
     ]));
     const luzFinal = el('i', { class: 'pp-luz', 'aria-hidden': 'true' });
     const palco = el('div', 'pp-palco', [luzFinal, ...paradas.map((p) => p.el)]);
-    const trilho = el('div', { class: 'pp-trilho', 'aria-hidden': 'true' });
-    raiz.append(osd, palco, trilho);
+    raiz.append(osd, palco, passos);
 
     const janela = rolagem?.el || raiz.parentElement || raiz;
     let alturaTela = janela.clientHeight || innerHeight;
-    let larguraTela = janela.clientWidth || innerWidth;
 
     /* ---- o corredor (ou a versão plana) ------------------------------------------- */
     let corredor = null;
+    // Na versão plana só a parada da vez está na tela (a classe foco).
+    function trocarPlano() {
+      const atual = pontos[passo];
+      paradas.forEach((p, i) => p.el.classList.toggle('foco', i === atual));
+      janela.scrollTop = 0;
+    }
     function ficarPlano() {
       corredor?.destruir();
       corredor = null;
@@ -183,11 +240,15 @@ export const capitulo = {
         p.el.style.removeProperty('opacity');
         p.el.style.removeProperty('z-index');
         p.el.classList.remove('pp-longe');
-        p.el.classList.add('foco');
       }
-      raiz.classList.add('pp-chegou');
       luzFinal.style.removeProperty('opacity');
-      trilho.style.height = '';
+      if (viagem) { // a viagem que estava no meio vira uma troca
+        u = viagem.para;
+        viagem.t = 0;
+        viagem.dur = TROCA;
+      }
+      trocarPlano();
+      sujo = 2;
     }
     if (THREE && api.fundo) {
       try {
@@ -232,10 +293,9 @@ export const capitulo = {
     function medir() {
       if (!vivo) return;
       alturaTela = janela.clientHeight || innerHeight;
-      larguraTela = janela.clientWidth || innerWidth;
       raiz.style.setProperty('--pp-h', `${alturaTela}px`);
-      trilho.style.height = corredor ? `${Math.round((n - 1) * PASSO * alturaTela)}px` : '';
       corredor?.medir();
+      sujo = 2;
     }
     if (typeof ResizeObserver === 'function') {
       const ro = new ResizeObserver(() => medir());
@@ -243,34 +303,14 @@ export const capitulo = {
       limpezas.push(() => ro.disconnect());
     }
 
-    // Na versão plana, cada bloco acende quando entra na janela.
-    if (!corredor && typeof IntersectionObserver === 'function' && !amb.reduzido) {
-      for (const p of paradas) p.el.classList.remove('foco');
-      const io = new IntersectionObserver((lista) => {
-        for (const item of lista) {
-          if (!item.isIntersecting) continue;
-          item.target.classList.add('foco');
-          io.unobserve(item.target);
-        }
-      }, { root: janela, rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-      for (const p of paradas) io.observe(p.el);
-      limpezas.push(() => io.disconnect());
-    }
-
-    // O foco do teclado chega ao botão antes da rolagem: a câmera vai até a porta.
-    const aoFocar = () => {
-      if (!corredor) return;
-      const max = Math.max(0, janela.scrollHeight - janela.clientHeight);
-      if (janela.scrollTop < max - 4) rolagem?.irPara?.(max, { imediato: true });
-    };
-    botao.addEventListener('focus', aoFocar);
-
     /* ---- o videocassete: modo e contador --------------------------------------------- */
     const total = segundos(c.contadorFinal);
+    let agora = 0;
     let modoAte = 0;
     let modoFixo = false;
     let modoAtual = '';
     let contadorAtual = '';
+    let contadorEm = 0;
     function modo(nome, ms = 0) {
       if (modoFixo) return;
       const rotulo = nome ? texto(rotulos[nome]) : '';
@@ -285,15 +325,9 @@ export const capitulo = {
       modoAte = ms ? agora + ms / 1000 : 0;
     }
 
-    /* ---- o laço ------------------------------------------------------------------------ */
-    let quadroId = 0;
-    let anterior = 0;
-    let agora = 0;
-    let u = 0;
-    let sAnt = 0;
-    let pressa = 0;
-    let parado = false;
+    /* ---- o que depende de onde a câmera está ------------------------------------------- */
     let chegou = false;
+    let progresso = -1;
     const tela = { x: 0, y: 0, prof: 0 };
     let luzEscrita = '';
 
@@ -339,6 +373,184 @@ export const capitulo = {
       }
     }
 
+    // Só roda nos quadros em que a câmera andou (ou a janela mudou): parada, nada
+    // disto é refeito e nada é escrito no DOM.
+    function compor() {
+      if (corredor) {
+        posicionar();
+        const luz = (suave(uFim - 0.5, uFim, u) * 0.2).toFixed(3);
+        if (luz !== luzEscrita) {
+          luzEscrita = luz;
+          luzFinal.style.opacity = luz;
+        }
+      }
+      const noFim = u > uFim - 0.1;
+      if (noFim !== chegou) {
+        chegou = noFim;
+        raiz.classList.toggle('pp-chegou', chegou);
+      }
+      // O fio da folha e o contador da fita andam com a câmera.
+      const p = clamp((u - uIni) / Math.max(1e-6, uFim - uIni));
+      if (p !== progresso) {
+        progresso = p;
+        api.progresso?.(p);
+      }
+      const marca = relogio(p * total);
+      if (marca !== contadorAtual && (!viagem || agora - contadorEm >= TIQUE_CONTADOR)) {
+        contadorAtual = marca;
+        contadorEm = agora;
+        contadorEl.textContent = marca;
+      }
+    }
+
+    /* ---- andar: de uma parada à outra ---------------------------------------------------- */
+    function marcar() {
+      raiz.dataset.passo = String(passo);
+      html.dataset.passo = String(passo);
+    }
+    function emViagem(sim) {
+      raiz.toggleAttribute('data-viagem', sim);
+      html.toggleAttribute('data-viagem', sim);
+    }
+    function mostrar(bt, sim) {
+      bt.disabled = !sim;
+      bt.classList.toggle('visivel', sim);
+      if (sim) bt.removeAttribute('aria-hidden');
+      else bt.setAttribute('aria-hidden', 'true');
+    }
+    let guardando = false;
+
+    // Os botões somem enquanto a câmera anda; quem tinha o foco pelo teclado é
+    // lembrado. Depois de um toque ou clique o foco não volta: o anel de foco
+    // não acende no botão que ela acabou de tocar.
+    function recolher() {
+      if (pronto) {
+        const ativo = document.activeElement;
+        focoEm = porPonteiro ? null
+          : ativo === voltarBt ? 'voltar' : ativo === avancarBt || ativo === botao ? 'avancar' : null;
+      }
+      pronto = false;
+      mostrar(avancarBt, false);
+      mostrar(voltarBt, false);
+      botao.disabled = true;
+    }
+
+    // A câmera pousou e o texto entrou: os botões aparecem.
+    function aprontar() {
+      assenta = 0;
+      pronto = true;
+      const ultimo = passo === N - 1;
+      mostrar(avancarBt, !ultimo);
+      mostrar(voltarBt, passo > 0);
+      botao.disabled = !ultimo || guardando;
+      // O foco só acompanha quem já estava com ele dentro do capítulo, pelo teclado.
+      const quer = focoEm || (!porPonteiro && janela.contains(document.activeElement) ? 'avancar' : null);
+      focoEm = null;
+      if (!quer || guardando) return;
+      const alvo = quer === 'voltar' && passo > 0 ? voltarBt : ultimo ? botao : avancarBt;
+      try {
+        alvo.focus({ preventScroll: true });
+      } catch {
+        /* sem foco, segue */
+      }
+    }
+
+    /** Um passo para a frente (+1) ou para trás (-1). Durante a viagem, nada (sem fila). */
+    function andar(sentido) {
+      if (!vivo || guardando || viagem || !pronto) return;
+      const alvo = passo + sentido;
+      if (alvo < 0 || alvo > N - 1) return;
+      som?.efeito?.('toque');
+      recolher();
+      const trecho = Math.abs(pontos[alvo] - pontos[passo]);
+      passo = alvo;
+      viagem = {
+        de: u,
+        para: pontos[alvo],
+        t: 0,
+        dur: corredor ? clamp(VIAGEM_PERTO + (trecho - 1) * 0.8, VIAGEM_PERTO, VIAGEM_LONGE) : TROCA,
+      };
+      raiz.classList.remove('pp-direto');
+      emViagem(true);
+      modo(sentido > 0 ? 'avancar' : 'voltar');
+      if (!corredor) {
+        u = viagem.para;
+        trocarPlano();
+      }
+    }
+
+    function pousar() {
+      u = viagem.para;
+      viagem = null;
+      marcar();
+      emViagem(false);
+      assenta = paradas[pontos[passo]].assenta || ASSENTA;
+      modo('tocar', PLAY);
+      sujo = 2; // o quadro seguinte ainda acerta o último milímetro
+    }
+
+    /** Sem viagem: a câmera já aparece na parada k (quem pede é a folha, por irPara). */
+    function pular(k, imediato) {
+      if (!vivo || guardando) return;
+      const alvo = clamp(Math.round(k), 0, N - 1);
+      if (alvo === passo && !viagem) {
+        if (imediato && !pronto) aprontar();
+        return;
+      }
+      recolher();
+      const cortou = !!viagem; // o pulo interrompeu uma viagem: o FF/REW não fica preso na tela
+      viagem = null;
+      passo = alvo;
+      u = pontos[alvo];
+      marcar();
+      emViagem(false);
+      if (cortou) modo('tocar', PLAY);
+      raiz.classList.toggle('pp-direto', !!imediato);
+      if (corredor) corredor.quadro(0, u, agora); // dt 0: o salto não vira vento nas lâmpadas
+      else trocarPlano();
+      compor();
+      sujo = 2;
+      if (imediato) aprontar();
+      else if (assenta !== Infinity) assenta = ASSENTA; // antes da abertura, quem solta os botões é ela
+    }
+    const soltarPedido = rolagem?.aoIrPara?.((fracao, { imediato = false } = {}) => {
+      const f = Number(fracao) || 0;
+      pular(f >= 0.999 ? N - 1 : f <= 0.001 ? 0 : f * (N - 1), imediato);
+    });
+    if (typeof soltarPedido === 'function') limpezas.push(soltarPedido);
+
+    const aoAvancar = () => andar(1);
+    const aoVoltar = () => andar(-1);
+    const semNada = () => {}; // sem isto o :active não acende no iPhone
+    avancarBt.addEventListener('click', aoAvancar);
+    voltarBt.addEventListener('click', aoVoltar);
+    avancarBt.addEventListener('touchstart', semNada, { passive: true });
+    voltarBt.addEventListener('touchstart', semNada, { passive: true });
+
+    // Teclado: seta direita, Espaço ou Enter avançam; seta esquerda volta.
+    const aoTeclar = (e) => {
+      porPonteiro = false;
+      if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target;
+      const aqui = t === document.body || t === html || (t instanceof Node && janela.contains(t));
+      if (!aqui || t.closest?.('input, textarea, select, [contenteditable]')) return;
+      let sentido = 0;
+      if (e.key === 'ArrowRight') sentido = 1;
+      else if (e.key === 'ArrowLeft') sentido = -1;
+      else if ((e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') && !t.closest?.('button, a[href], [role="button"]')) sentido = 1;
+      if (!sentido || assenta === Infinity) return;
+      e.preventDefault();
+      andar(sentido);
+    };
+    const aoApontar = () => { porPonteiro = true; };
+    document.addEventListener('keydown', aoTeclar);
+    document.addEventListener('pointerdown', aoApontar, { passive: true, capture: true });
+
+    /* ---- o laço ------------------------------------------------------------------------ */
+    let quadroId = 0;
+    let anterior = 0;
+    let parado = false;
+
     function quadro(instante) {
       quadroId = requestAnimationFrame(quadro);
       if (parado || !vivo) return;
@@ -347,37 +559,20 @@ export const capitulo = {
       const dt = Math.min(0.05, passou);
       agora += Math.min(0.5, passou);
 
-      let s;
-      if (corredor) {
-        s = clamp((janela.scrollTop || 0) / Math.max(1, PASSO * alturaTela), 0, n - 1);
-        u += (caminho(s, n) - u) * (1 - Math.exp(-AMORTECE * dt));
-        corredor.quadro(dt, u, agora);
-        posicionar();
-        const luz = (suave(n - 1.5, n - 1, u) * 0.2).toFixed(3);
-        if (luz !== luzEscrita) {
-          luzEscrita = luz;
-          luzFinal.style.opacity = luz;
-        }
-      } else {
-        s = clamp(rolagem?.progresso || 0) * (n - 1);
+      let mexeu = sujo > 0;
+      if (sujo > 0) sujo -= 1;
+      if (viagem) {
+        viagem.t += dt * ritmo;
+        const x = clamp(viagem.t / viagem.dur);
+        if (corredor) u = lerp(viagem.de, viagem.para, macio(x));
+        if (x >= 1) pousar();
+        mexeu = true;
+      } else if (!pronto && assenta !== Infinity) {
+        assenta -= dt * ritmo;
+        if (assenta <= 0) aprontar();
       }
-      const noFim = s > n - 1 - 0.1;
-      if (noFim !== chegou && corredor) {
-        chegou = noFim;
-        raiz.classList.toggle('pp-chegou', chegou);
-      }
-
-      // O contador da fita anda com a rolagem; rolando depressa, FF ou REW.
-      const marca = relogio((s / Math.max(1, n - 1)) * total);
-      if (marca !== contadorAtual) {
-        contadorAtual = marca;
-        contadorEl.textContent = marca;
-      }
-      const rapidez = dt > 0 ? (s - sAnt) / dt : 0;
-      sAnt = s;
-      if (Math.abs(rapidez) > 1.5) pressa += dt;
-      else pressa = Math.max(0, pressa - 3 * dt);
-      if (pressa > 0.12 && Math.abs(rapidez) > 1.1) modo(rapidez > 0 ? 'avancar' : 'voltar', 420);
+      if (corredor) corredor.quadro(dt, u, agora); // as lâmpadas, a esteira e a poeira não param
+      if (mexeu) compor();
       if (modoAte && agora >= modoAte) modo(null);
     }
 
@@ -389,15 +584,15 @@ export const capitulo = {
       raiz.classList.remove('aguardando');
       corredor?.acender();
       som?.efeito?.('fita');
-      modo('tocar', 3600);
+      modo('tocar', PLAY);
+      if (assenta === Infinity) assenta = corredor ? ABERTURA : TROCA;
     }
 
     /* ---- guardar: a luz da porta toma a tela ---------------------------------------- */
-    let guardando = false;
     async function guardar() {
       if (guardando || !vivo) return;
       guardando = true;
-      botao.disabled = true;
+      recolher();
       modo('parar');
       modoFixo = true;
       som?.efeito?.('fita');
@@ -410,6 +605,7 @@ export const capitulo = {
     botao.addEventListener('click', guardar);
 
     /* ---- começa -------------------------------------------------------------------------- */
+    marcar();
     medir();
     quadroId = requestAnimationFrame(quadro);
     abertura().catch((erro) => console.error('[carta] a abertura da fita falhou', erro));
@@ -426,12 +622,19 @@ export const capitulo = {
           }
         }
         botao.removeEventListener('click', guardar);
-        botao.removeEventListener('focus', aoFocar);
+        avancarBt.removeEventListener('click', aoAvancar);
+        voltarBt.removeEventListener('click', aoVoltar);
+        document.removeEventListener('keydown', aoTeclar);
+        document.removeEventListener('pointerdown', aoApontar, { capture: true });
         corredor?.destruir();
         corredor = null;
         api.fundo?.classList.remove('poppy-fundo', 'pp-plano');
+        delete raiz.dataset.passo;
+        delete html.dataset.passo;
+        raiz.removeAttribute('data-viagem');
+        html.removeAttribute('data-viagem');
         raiz.style.removeProperty('--pp-h');
-        raiz.classList.remove('poppy', 'aguardando', 'pp-plano', 'pp-chegou', 'guardando');
+        raiz.classList.remove('poppy', 'aguardando', 'pp-plano', 'pp-chegou', 'pp-direto', 'guardando');
         raiz.textContent = '';
       },
     };

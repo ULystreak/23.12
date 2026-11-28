@@ -184,6 +184,8 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
   let infoCostura = null;
   let dicaVisivel = false;
   let marco = null;
+  const pedidosDeIr = new Set();
+  let pManual = null; // o progresso dito pelo capítulo em passos
   let timerMarco = 0;
   let segurando = false;
   let timerLeitura = 0;
@@ -257,6 +259,21 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
       } else {
         rolagemEl.scrollTo({ top: alvo, behavior: 'smooth' });
       }
+      // O capítulo em passos não rola: quem pede "vá até ali" fala com ele.
+      // fracao = 1 é "até o fim" (o foco do teclado e os testes pedem isso).
+      const fracao = max > 0 ? alvo / max : (Number(y) || 0) > 0 ? 1 : 0;
+      for (const fn of [...pedidosDeIr]) {
+        try {
+          fn(fracao, { imediato });
+        } catch (erro) {
+          console.error('[carta] ouvinte de irPara', erro);
+        }
+      }
+    },
+    /** Capítulo em passos: avisa quando alguém pede para ir a um ponto (0 a 1). */
+    aoIrPara(fn) {
+      pedidosDeIr.add(fn);
+      return () => pedidosDeIr.delete(fn);
     },
   };
 
@@ -308,7 +325,7 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
     timerMarco = setTimeout(() => { if (estado === 'aberto' && !segurando) guardarMarco(); }, 140);
     const p = rolagem.progresso;
     const y = rolagemEl.scrollTop;
-    costurar(p);
+    costurar(pManual ?? p);
     for (const fn of [...ouvintes]) {
       try {
         fn(p, y);
@@ -666,7 +683,7 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
       if (h !== alturaVista) {
         alturaVista = h;
         montarCostura();
-        costurar(rolagem.progresso);
+        costurar(pManual ?? rolagem.progresso);
       }
       lenis?.resize();
     }
@@ -750,7 +767,14 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
       fundo: fundoEl,
       // Ligado à promessa desta abertura: um capítulo atrasado não fecha o seguinte.
       fechar: () => fecharEsta(),
+      // Capítulo em passos (sem rolagem): ele mesmo leva o fio de progresso, 0 a 1.
+      progresso: (p) => {
+        pManual = clamp(Number(p) || 0);
+        costurar(pManual);
+      },
     };
+    pedidosDeIr.clear();
+    pManual = null;
 
     travarRolagem(true);
     rolagemEl.scrollTop = 0;

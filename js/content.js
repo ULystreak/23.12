@@ -366,6 +366,11 @@ window.CONTEUDO = {
              'esteira'  uma esteira de fábrica onde caem caixas com palavras
      ------------------------------------------------------------------------ */
   poppy: {
+    // O capítulo anda como um filminho: para em cada texto e espera o toque dela.
+    //   avancar: o botão que leva à próxima parada
+    //   voltar:  o botão pequeno que volta uma parada
+    passos: { avancar: 'Avançar', voltar: 'Voltar' },
+
     // O logo do jogo, no alto do capítulo, acima do título: entra como um
     // adesivo colado na tela, logo que a fita começa a tocar. Imagem com fundo
     // transparente, em assets/images/. Vazio ('') tira o logo e o capítulo
@@ -491,6 +496,11 @@ window.CONTEUDO = {
            duas imagens lado a lado, ligadas por um fio: a visão dele e a dela.
      ------------------------------------------------------------------------ */
   yourname: {
+    // O capítulo anda como um filminho: para em cada texto e espera o toque dela.
+    //   avancar: o botão que leva à próxima parada
+    //   voltar:  o botão pequeno que volta uma parada
+    passos: { avancar: 'Avançar', voltar: 'Voltar' },
+
     titulo: '[O nosso filme]',
     subtitulo: '[Dois lugares, o mesmo céu.]',
 

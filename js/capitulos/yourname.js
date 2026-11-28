@@ -3,22 +3,31 @@
    ============================================================================
    Montado dentro da folha do pergaminho com o `api` que js/pergaminho.js
    entrega: { conteudo, amb, som, rolagem, fundo, gsap, recursos, fechar(),
-   aberto }. Lê conteudo.yourname: título, subtítulo, capa, blocos (texto,
-   cordao, imagem-cheia, imagem, par) e o fecho.
+   progresso(), aberto }. Lê conteudo.yourname: título, subtítulo, capa, blocos
+   (texto, cordao, imagem-cheia, imagem, par), os rótulos dos passos e o fecho.
 
-   Com WebGL e movimento livre, o capítulo é um voo em 3D (yourname/voo.js): a
-   rolagem leva a câmera, com amortecimento, por cima do mar de nuvens, através
-   dele no crepúsculo e até a noite sobre o lago. Cada bloco é uma parada do
-   voo. O HTML fica num palco preso à janela (sticky) e cada texto é posto na
-   tela pela projeção do seu ponto no espaço; as fotos são quadros no próprio
-   3D, inteiros na tela. O cordão vermelho vai na frente e acaba no botão.
+   O capítulo anda como um filminho, em passos: ele não rola. Cada bloco é uma
+   parada; a câmera vai sozinha, no tempo, de uma parada à seguinte, pousa, o
+   texto entra e o botão "Avançar" aparece no rodapé. Um toque leva à próxima;
+   o botão pequeno volta uma. Na última parada o "Avançar" some e fica o botão
+   de guardar. O nó do cordão (bloco cordao sem imagem) é só passagem: a
+   câmera passa por ele no mesmo trecho.
 
-   Sem WebGL (?webgl=0) ou com movimento reduzido, o mesmo DOM vira uma página
-   corrida (classe yn-plano): céu em degradê que anda com a leitura, fotos em
-   <img>, o cordão na margem. Nada é guardado entre aberturas.
+   Com WebGL e movimento livre, é um voo em 3D (yourname/voo.js) por cima do
+   mar de nuvens, através dele no crepúsculo e até a noite sobre o lago. O
+   HTML fica num palco do tamanho da janela e cada texto é posto na tela pela
+   projeção do seu ponto no espaço; as fotos são quadros no próprio 3D. O
+   cordão vermelho vai na frente e acaba no botão.
+
+   Sem WebGL (?webgl=0) ou com movimento reduzido, o mesmo DOM vira uma parada
+   por vez (classe yn-plano): céu em degradê que muda com o passo, fotos em
+   <img>, o cordão na margem, e a troca é um esmaecer curto, sem viagem.
+
+   Para os testes: data-passo (0..n-1) e data-viagem (enquanto a câmera anda)
+   na raiz do capítulo e em <html>. Nada é guardado entre aberturas.
    ========================================================================== */
 
-import { el, clamp, suave, lerp, espera, debounce, amortecer } from '../nucleo/util.js';
+import { el, svg, clamp, suave, lerp, espera, debounce } from '../nucleo/util.js';
 import { curvas, revelarPalavras } from '../nucleo/movimento.js';
 import { criarVoo } from './yourname/voo.js';
 
@@ -27,16 +36,40 @@ import { criarVoo } from './yourname/voo.js';
 const FIO_DELE = { x: 0.27, y: 0.86 };
 const FIO_DELA = { x: 0.02, y: 0.81 };
 const PRAZO_IMAGENS = 7000;
-// Quanto de rolagem (em telas) cada tipo de parada ocupa.
+// Quanto de céu (em paradas do voo) cada tipo de bloco ocupa.
 const PESO = { abre: 1, texto: 1, no: 0.7, quadro: 1.2, par: 1.4, fim: 0.8 };
 // O véu atrás dos textos, pela hora do céu: dia, crepúsculo, noite.
 const VEUS = [[0, [18, 44, 98]], [0.42, [44, 36, 96]], [0.6, [46, 26, 84]], [0.85, [8, 12, 34]], [1, [8, 12, 34]]];
-// Com a câmera andando, o véu só é repintado quando a cor andou isto (em 255): cada
-// troca refaz o texto e a sombra dele. Quando a câmera pousa, a cor fica exata.
-const VEU_FOLGA = 3;
+// A viagem entre duas paradas, em segundos, pela distância (em paradas do voo).
+const VIAGEM_MIN = 1.8;
+const VIAGEM_MAX = 2.6;
+// Um pulo pedido de fora (ir ao fim, voltar ao começo) não vira uma viagem
+// inteira: a câmera aparece a este tanto do destino e pousa.
+const PULO_DIST = 0.6;
+const PULO_DUR = 1.2;
+// A câmera não pousa dentro da nuvem: a névoa do pouso fica abaixo disto (0 a 1).
+const NEVOA_POUSO = 0.05;
+// Cada palavra de um verso se acende 34 ms depois da anterior, em 0,9 s (css/yourname.css).
+const PALAVRA_MS = 34;
+const ACENDER_MS = 900;
+// O verso só começa a se acender com a câmera já pousando (isto antes do pouso, em
+// segundos de viagem): cada palavra que se acende é uma camada com desfoque, e
+// compor dezenas delas com a câmera em plena viagem é o que mais pesa no iPhone.
+const ACENDER_ANTES = 0.4;
+// O botão espera o texto entrar, mas não mais que isto depois de a câmera pousar.
+const BOTAO_MIN_MS = 160;
+const BOTAO_MAX_MS = 1600;
+// A troca de parada sem voo: a que sai esmaece, a que entra aparece (ms).
+const SAIR_MS = 220;
+const ENTRAR_MS = 300;
+
+const SETA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>';
+const SETA_VOLTA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>';
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const meio = (v) => String(Math.round(v * 2) / 2);
+// Sai devagar, cruza e pousa devagar (velocidade e aceleração nulas nas duas pontas).
+const embalo = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 
 // O que revelarPalavras montou fica só para os olhos; o leitor de tela lê a frase inteira.
 function paraLeitor(p, frase) {
@@ -51,13 +84,15 @@ function paraLeitor(p, frase) {
 function emPalavras(p, frase) {
   const inteiro = frase.replace(/\s+/g, ' ').trim();
   const corpo = el('span', { 'aria-hidden': 'true' });
-  inteiro.split(' ').forEach((termo, i) => {
+  const termos = inteiro.split(' ');
+  termos.forEach((termo, i) => {
     if (i) corpo.append(' ');
     const s = el('span', 'yn-p', termo);
     s.style.setProperty('--i', String(i));
     corpo.append(s);
   });
   p.append(el('span', 'so-leitor', inteiro), corpo);
+  return termos.length;
 }
 
 function ancora(v, padrao) {
@@ -115,9 +150,11 @@ export const capitulo = {
     /* ---- 2. as paradas e o DOM, na ordem dos blocos ---------------------------- */
 
     let vivo = true;
-    const palco = el('div', 'yn-palco');
+    // O palco guarda o foco durante a viagem, quando o botão que o tinha se recolhe.
+    const palco = el('div', { class: 'yn-palco', tabindex: '-1' });
     const paradas = [];
     let total = 0;
+    // `el` é a peça que o voo põe na tela; `cena` é o que aparece inteiro, sem voo, naquela parada.
     const parada = (tipo, dados) => {
       const p = { tipo, a: total, b: total + PESO[tipo], ...dados };
       total = p.b;
@@ -125,7 +162,7 @@ export const capitulo = {
       return p;
     };
     const veu = () => el('div', { class: 'yn-veu', 'aria-hidden': 'true' });
-    // A foto: em 3D ela é um quadro no céu e aqui fica só o nome dela; na página corrida é um <img>.
+    // A foto: em 3D ela é um quadro no céu e aqui fica só o nome dela; sem voo é um <img>.
     const fotoPlana = (img) => el('div', 'yn-moldura', img);
     const fotoFalada = (img) => (img.alt ? el('span', { class: 'so-leitor', role: 'img', 'aria-label': img.alt }) : null);
     const legendaDe = (frase) => (texto(frase) ? el('figcaption', 'yn-legenda', texto(frase)) : null);
@@ -139,14 +176,13 @@ export const capitulo = {
     const capaPlana = capaImg ? el('div', 'yn-capa yn-moldura', capaImg) : null;
     const abre = el('header', 'yn-abre', [capaPlana, titulos]);
     palco.append(abre);
-    parada('abre', { el: titulos, capa: capaImg });
+    parada('abre', { el: titulos, cena: abre, capa: capaImg });
 
-    const versos = [];
     const quadroDe = (img, legenda) => {
       const cap = legendaDe(legenda);
       const figura = el('figure', 'yn-figura', [fotoPlana(img), fotoFalada(img), cap]);
       palco.append(figura);
-      parada('quadro', { el: figura, img, legenda: cap });
+      parada('quadro', { el: figura, cena: figura, img, legenda: cap });
     };
 
     blocos.forEach((b, i) => {
@@ -156,11 +192,10 @@ export const capitulo = {
           const frase = texto(b.texto);
           if (!frase) return;
           const p = el('p', 'yn-texto');
-          emPalavras(p, frase);
+          const palavras = emPalavras(p, frase);
           const secao = el('section', 'yn-verso', [veu(), p]);
           palco.append(secao);
-          versos.push(secao);
-          parada('texto', { el: secao });
+          parada('texto', { el: secao, cena: secao, palavras, viuEm: 0 });
           return;
         }
         case 'cordao': {
@@ -189,17 +224,17 @@ export const capitulo = {
             const fioA = ancora(b.fioDele, FIO_DELE);
             const fioB = ancora(b.fioDela, FIO_DELA);
             const fio = el('span', { class: 'yn-par-fio', 'aria-hidden': 'true' });
-            // Na página corrida, o fio vai da fita de uma foto à da outra (as fotos ocupam 48% cada).
+            // Sem voo, o fio vai da fita de uma foto à da outra (as fotos ocupam 48% cada).
             fio.style.left = `${(fioA.x * 48).toFixed(1)}%`;
             fio.style.right = `${((1 - fioB.x) * 48).toFixed(1)}%`;
             fio.style.top = `${(((fioA.y + fioB.y) / 2) * 100).toFixed(1)}%`;
-            const caixa = el('div', 'yn-par', [
+            const caixaPar = el('div', 'yn-par', [
               el('figure', 'yn-par-lado yn-par-a', [fotoPlana(dele), fotoFalada(dele), capA]),
               el('figure', 'yn-par-lado yn-par-b', [fotoPlana(dela), fotoFalada(dela), capB]),
               fio,
             ]);
-            palco.append(caixa);
-            parada('par', { el: caixa, dele, dela, capA, capB, fioA, fioB });
+            palco.append(caixaPar);
+            parada('par', { el: caixaPar, cena: caixaPar, dele, dela, capA, capB, fioA, fioB });
           } else {
             if (dele) quadroDe(dele, b.legendaDele);
             if (dela) quadroDe(dela, b.legendaDela);
@@ -210,8 +245,9 @@ export const capitulo = {
       }
     });
 
+    // O botão de guardar só vale na última parada: até lá fica desabilitado.
     const fraseFechar = texto(c.fechar);
-    const botao = el('button', { type: 'button', class: 'yn-fechar', dataset: { acao: 'fechar-capitulo' } });
+    const botao = el('button', { type: 'button', class: 'yn-fechar', disabled: true, dataset: { acao: 'fechar-capitulo' } });
     if (fraseFechar) {
       botao.append(el('span', 'yn-fechar-texto', fraseFechar));
     } else {
@@ -222,7 +258,20 @@ export const capitulo = {
     botao.append(el('span', { class: 'yn-fechar-fio', 'aria-hidden': 'true' }));
     const fim = el('footer', 'yn-fim', botao);
     palco.append(fim);
-    const paradaFim = parada('fim', { el: fim });
+    parada('fim', { el: fim, cena: fim });
+
+    // Os passos: avançar (no meio do rodapé) e voltar (pequeno, à esquerda dele).
+    const fraseAvancar = texto(c.passos?.avancar) || 'Avançar';
+    const fraseVoltar = texto(c.passos?.voltar) || 'Voltar';
+    const btAvancar = el('button', {
+      type: 'button', class: 'ui-pilula yn-avancar', disabled: true, 'aria-hidden': 'true', dataset: { acao: 'avancar-capitulo' },
+    }, [el('span', 'yn-avancar-texto', fraseAvancar), svg(SETA)]);
+    const btVoltar = el('button', {
+      type: 'button', class: 'ui-redondo yn-voltar', disabled: true, 'aria-hidden': 'true', 'aria-label': fraseVoltar, title: fraseVoltar,
+      dataset: { acao: 'voltar-capitulo' },
+    }, svg(SETA_VOLTA));
+    const barra = el('nav', { class: 'yn-passos', 'aria-label': texto(c.passos?.rotulo) || 'Passos do capítulo' }, [btVoltar, btAvancar]);
+    palco.append(barra);
 
     /* ---- 3. o voo, se der ------------------------------------------------------- */
 
@@ -240,7 +289,7 @@ export const capitulo = {
           sNo: paradaNo ? (paradaNo.a + paradaNo.b) / 2 : null,
         });
       } catch (erro) {
-        console.warn('[carta] o céu 3D não abriu; fica a página corrida', erro);
+        console.warn('[carta] o céu 3D não abriu; ficam as paradas sem voo', erro);
         fundo.querySelector('.yn-tela')?.remove();
         voo = null;
       }
@@ -249,15 +298,43 @@ export const capitulo = {
     raiz.classList.add('yn', modo);
     fundo.classList.add('yn-fundo', `${modo}-fundo`);
 
+    // Os pousos: onde a câmera para. O nó é passagem; as fotos e o par são paradas.
+    // Em cada um ela pousa quando a peça chega à distância de leitura (o `sh` da
+    // âncora, em voo.js); no par, um pouco depois, com as duas fotos já juntas.
+    // A peça segue a câmera, no mesmo enquadramento, até o `so` da âncora: se o pouso
+    // cairia dentro do mar de nuvens (tudo branco), ele vai um pouco adiante, até a
+    // câmera sair da nuvem, e a travessia fica no meio da viagem.
+    const pousos = paradas.filter((p) => p.tipo !== 'no');
+    const ULTIMO = pousos.length - 1;
+    for (const p of pousos) {
+      const leitura = p.a + 0.3 * (p.b - p.a);
+      p.s = p.tipo === 'abre' ? s0 : p.tipo === 'fim' ? sFim : p.tipo === 'par' ? leitura + 0.5 : leitura;
+      if (!voo || p.tipo === 'abre' || p.tipo === 'fim') continue;
+      const limite = p.b - 0.12 - 0.06;
+      let melhor = p.s;
+      for (let s = p.s; s <= limite && voo.nevoaEm(melhor) > NEVOA_POUSO; s += 0.02) {
+        if (voo.nevoaEm(s) < voo.nevoaEm(melhor)) melhor = s;
+      }
+      p.s = melhor;
+    }
+    // O véu atrás do texto (e o vidro dos botões) tem a cor funda do céu na hora
+    // daquele pouso. É posto uma vez, aqui: durante a viagem nada repinta o véu.
+    pousos.forEach((p, i) => {
+      const hora = voo ? voo.horaEm(p.s) : ULTIMO > 0 ? i / ULTIMO : 0;
+      p.veu = veuDaHora(hora, [0, 0, 0]).join(', ');
+      p.cena.style.setProperty('--yn-veu', p.veu);
+    });
+    // Sem voo, o nó aparece no cordão da margem a partir da parada que vem depois dele.
+    const nos = paradas.filter((p) => p.tipo === 'no').map((p) => ({ el: p.el, apos: pousos.filter((q) => q.a < p.a).length }));
+
     const nevoa = el('div', { class: 'yn-nevoa', 'aria-hidden': 'true' });
-    const trilho = el('div', { class: 'yn-trilho', 'aria-hidden': 'true' });
     const fita = el('div', { class: 'yn-fita', 'aria-hidden': 'true' });
     const itens = []; // o HTML que o voo põe na tela
     if (voo) {
       // As fotos viram quadros no céu; os <img> não entram no DOM.
       for (const m of palco.querySelectorAll('.yn-moldura')) m.remove();
       fundo.append(nevoa);
-      raiz.append(palco, trilho);
+      raiz.append(palco);
       for (const p of paradas) {
         switch (p.tipo) {
           case 'abre': {
@@ -267,7 +344,7 @@ export const capitulo = {
             break;
           }
           case 'texto':
-            itens.push({ el: p.el, anc: voo.ancorar({ a: p.a, b: p.b, fy: 0.03 }), kMin: 0.8, verso: true });
+            itens.push({ el: p.el, anc: voo.ancorar({ a: p.a, b: p.b, fy: 0.03 }), kMin: 0.8, verso: p });
             break;
           case 'quadro': {
             const anc = voo.ancorar({ a: p.a, b: p.b, fy: 0.05 });
@@ -294,21 +371,23 @@ export const capitulo = {
         el('div', { class: 'yn-ceu2d', 'aria-hidden': 'true' }, [el('span', 'yn-cometa2d'), el('span', 'yn-cometa2d yn-cometa2d-b')]),
         el('div', { class: 'yn-estrelas2d', 'aria-hidden': 'true' }),
       );
+      for (const p of pousos) p.cena.classList.add('yn-cena');
       palco.append(fita);
       raiz.append(palco);
     }
 
     /* ---- 4. título e subtítulo florescem já --------------------------------------- */
 
+    const entradas = [];
     if (titulo) {
-      revelarPalavras(titulo, fraseTitulo, {
+      entradas.push(revelarPalavras(titulo, fraseTitulo, {
         duracao: 2, intervalo: 0.17, atraso: reduzido ? 0.4 : 1.1, subida: '0.3em', curva: curvas.yourname.florescer,
-      });
+      }));
     }
     if (subtitulo) {
-      revelarPalavras(subtitulo, fraseSub, {
+      entradas.push(revelarPalavras(subtitulo, fraseSub, {
         duracao: 1.8, intervalo: 0.09, atraso: reduzido ? 0.8 : 1.9, subida: '0.25em', curva: curvas.yourname.florescer,
-      });
+      }));
       paraLeitor(subtitulo, fraseSub);
     }
 
@@ -319,25 +398,23 @@ export const capitulo = {
       e.target.closest?.('.yn-verso')?.classList.add('yn-aceso');
     });
 
-    /* ---- 5. a rolagem leva a câmera -------------------------------------------------- */
+    /* ---- 5. os passos: quem leva a câmera é o tempo, e ela espera o toque ------------- */
 
-    const progresso = () => {
-      const caixa = rolagem?.el;
-      if (!caixa) return 0;
-      const max = caixa.scrollHeight - caixa.clientHeight;
-      return max > 0 ? clamp(caixa.scrollTop / max) : 0;
-    };
-    const alvoS = () => lerp(s0, sFim, progresso());
-    // Ler a rolagem obriga o navegador a refazer estilo e layout se algo está sujo, e
-    // dentro do quadro quase sempre está (palavras se acendendo, o que o laço escreveu).
-    // A leitura é feita no evento de rolagem, que chega antes do quadro e com tudo
-    // limpo; o laço usa o valor guardado e, de meio em meio segundo, confere.
-    let pLido = 0;
-    let semLer = 0;
-    const lerProgresso = () => {
-      semLer = 0;
-      pLido = progresso();
-    };
+    const caixa = rolagem?.el || raiz;
+    const rapido = clamp(Number(amb.rapido) || 1, 0.1, 60);
+    let passo = 0;
+    let viagem = null; // a câmera indo de `de` a `para` (em s); sem voo, a troca esmaecendo
+    let abriu = false; // a folha acabou de desenrolar
+    let titulosProntos = false;
+    let textoEntrou = true; // o texto da parada em que ela está acabou de entrar
+    let pronto = false; // o botão de guardar vale
+    let fechando = false;
+    let peloTeclado = false; // o último gesto dela foi no teclado
+    let timerBotoes = 0;
+    let timerTroca = 0;
+    let cenaAtual = null;
+    let veuDaBarra = '';
+
     const P = { x: 0, y: 0, dist: 1 };
     let id = 0;
     let ultimoT = 0;
@@ -346,15 +423,171 @@ export const capitulo = {
     let sPosto = -1;
     let W = 1;
     let H = 1;
-    const veuAgora = [0, 0, 0];
     let ultimaNevoa = -1;
     let kAntes = 0;
-    let pronto = false;
     let chegou = false;
     const lento = { soma: 0, n: 0, vezes: 0 };
 
+    // O estado, para os testes e para o CSS: na raiz do capítulo e em <html>.
+    function marcar() {
+      const lugares = raiz.isConnected ? [raiz, document.documentElement] : [raiz];
+      for (const lugar of lugares) {
+        lugar.dataset.passo = String(passo);
+        lugar.toggleAttribute('data-viagem', !!viagem);
+      }
+    }
+
+    const esconder = (b) => {
+      if (b.disabled) return;
+      b.disabled = true;
+      b.setAttribute('aria-hidden', 'true');
+    };
+    const mostrar = (b) => {
+      if (!b.disabled) return;
+      b.disabled = false;
+      b.removeAttribute('aria-hidden');
+    };
+
+    // A câmera vai sair (ou a folha vai fechar): os botões somem e nada mais vale toque.
+    function recolher() {
+      clearTimeout(timerBotoes);
+      textoEntrou = false;
+      const foco = document.activeElement;
+      if (foco === btAvancar || foco === btVoltar || foco === botao) palco.focus({ preventScroll: true });
+      esconder(btAvancar);
+      esconder(btVoltar);
+      if (pronto) {
+        pronto = false;
+        botao.disabled = true;
+        fim.classList.remove('yn-pronto');
+      }
+    }
+
+    // O vidro dos botões toma a cor funda do céu daquela hora (a mesma do véu dos textos).
+    function pintarBarra() {
+      const cor = pousos[passo].veu;
+      if (cor === veuDaBarra) return;
+      veuDaBarra = cor;
+      barra.style.setProperty('--yn-veu', cor);
+    }
+
+    // A câmera pousou e o texto entrou: os botões aparecem. O foco só vai ao botão
+    // se ela está no teclado e o foco já estava no capítulo; no toque, nada muda.
+    function oferecer() {
+      if (!vivo || !abriu || !textoEntrou || viagem || fechando) return;
+      if (passo === 0 && !titulosProntos) return;
+      pintarBarra();
+      const levarFoco = peloTeclado && caixa.contains(document.activeElement);
+      if (passo > 0) mostrar(btVoltar);
+      if (passo < ULTIMO) {
+        mostrar(btAvancar);
+        if (levarFoco) btAvancar.focus({ preventScroll: true });
+      } else if (levarFoco && !botao.disabled) {
+        botao.focus({ preventScroll: true });
+      }
+    }
+
+    // Quanto falta (ms, tempo de verdade: o CSS não acelera com ?rapido) para o texto acabar de entrar.
+    function esperaDoTexto(p) {
+      if (p.tipo !== 'texto' || p.el.classList.contains('yn-aceso')) return BOTAO_MIN_MS;
+      if (reduzido) return 500;
+      const agora = performance.now();
+      const fimDoTexto = (p.viuEm || agora) + (p.palavras - 1) * PALAVRA_MS + ACENDER_MS;
+      return clamp(fimDoTexto - agora, BOTAO_MIN_MS, BOTAO_MAX_MS);
+    }
+
+    function pousar() {
+      viagem = null;
+      marcar();
+      // O botão de guardar vale no instante em que ela chega à última parada.
+      if (passo === ULTIMO && !pronto && !fechando) {
+        pronto = true;
+        botao.disabled = false;
+        fim.classList.add('yn-pronto');
+      }
+      clearTimeout(timerBotoes);
+      timerBotoes = setTimeout(() => {
+        textoEntrou = true;
+        oferecer();
+      }, esperaDoTexto(pousos[passo]));
+    }
+
+    // Sem voo: o céu, o cordão da margem e o fio de progresso, pelo passo.
+    function acertarPlano() {
+      const p = ULTIMO > 0 ? passo / ULTIMO : 0;
+      fundo.style.setProperty('--yn-p', p.toFixed(4));
+      fundo.style.setProperty('--yn-n', suave((p - 0.6) / 0.3).toFixed(3));
+      palco.classList.toggle('yn-andou', passo > 0);
+      palco.classList.toggle('yn-no-fim', passo === ULTIMO);
+      for (const no of nos) no.el.classList.toggle('yn-atado', passo >= no.apos);
+      api.progresso?.(p);
+    }
+
+    function acenderCena() {
+      const p = pousos[passo];
+      cenaAtual = p.cena;
+      cenaAtual.classList.add('yn-atual');
+      if (p.tipo === 'texto' && !p.viuEm) {
+        p.viuEm = performance.now();
+        p.el.classList.add('viu');
+      }
+      acertarPlano();
+      fundo.classList.remove('yn-trocando');
+    }
+
+    // Sem voo não há viagem: a parada que sai esmaece, o céu muda e a outra aparece.
+    function trocarCena(imediato) {
+      clearTimeout(timerTroca);
+      cenaAtual?.classList.remove('yn-atual');
+      cenaAtual = null;
+      if (imediato) {
+        acenderCena();
+        pousar();
+        return;
+      }
+      viagem = { troca: true };
+      fundo.classList.add('yn-trocando');
+      marcar();
+      timerTroca = setTimeout(() => {
+        acenderCena();
+        timerTroca = setTimeout(pousar, ENTRAR_MS);
+      }, SAIR_MS);
+    }
+
+    /** Leva à parada `destino`. `imediato`: sem viagem. `curto`: de longe, aparece perto e pousa. */
+    function partir(destino, { imediato = false, curto = false } = {}) {
+      if (!vivo || fechando) return;
+      const i = clamp(Math.round(Number(destino) || 0), 0, ULTIMO);
+      if (i === passo && !viagem) return;
+      recolher();
+      passo = i;
+      if (!voo) {
+        trocarCena(imediato);
+        return;
+      }
+      const para = pousos[i].s;
+      const dist = Math.abs(para - sCam);
+      if (imediato || dist < 0.002) {
+        sCam = para;
+        pousar();
+        return;
+      }
+      viagem = curto && dist > PULO_DIST
+        ? { de: para - Math.sign(para - sCam) * PULO_DIST, para, t: 0, dur: PULO_DUR }
+        : { de: sCam, para, t: 0, dur: clamp(VIAGEM_MIN + (dist - 0.8) * 0.8, VIAGEM_MIN, VIAGEM_MAX) };
+      marcar();
+    }
+
+    // Um toque leva à parada vizinha. Durante a viagem (ou antes de o botão aparecer) não vale, e não fica na fila.
+    function andar(lado) {
+      const bt = lado > 0 ? btAvancar : btVoltar;
+      if (!vivo || !abriu || viagem || fechando || bt.disabled) return;
+      som?.efeito?.('toque');
+      partir(passo + lado);
+    }
+
     // Só escreve no DOM o que mudou; a peça só é camada (yn-perto) enquanto aparece.
-    function colocar(item, assentou) {
+    function colocar(item) {
       const { anc } = item;
       const alfa = item.fim ? clamp(anc.alfa * 1.4) : anc.alfa;
       if (alfa < 0.004) {
@@ -371,17 +604,6 @@ export const capitulo = {
       }
       if (!item.alfa) item.el.classList.add('yn-perto');
       item.alfa = alfa;
-      // O véu e a sombra do texto, pela hora: só nas peças que estão na tela.
-      if (!item.fim) {
-        const v = item.veu || (item.veu = [-9, -9, -9]);
-        const d = Math.max(Math.abs(v[0] - veuAgora[0]), Math.abs(v[1] - veuAgora[1]), Math.abs(v[2] - veuAgora[2]));
-        if (d >= VEU_FOLGA || (d > 0 && assentou)) {
-          v[0] = veuAgora[0];
-          v[1] = veuAgora[1];
-          v[2] = veuAgora[2];
-          item.el.style.setProperty('--yn-veu', `${v[0]}, ${v[1]}, ${v[2]}`);
-        }
-      }
       voo.projetar(item.ponto || anc.mundo, P);
       const k = clamp(anc.d / P.dist, item.kMin, 1);
       const y = item.fim ? clamp(P.y, H * 0.3, H - 28) : P.y;
@@ -401,12 +623,15 @@ export const capitulo = {
         item.ativo = ativo;
         item.el.classList.toggle('yn-ativo', ativo);
       }
-      if (item.verso && !item.viu && alfa > 0.2) {
-        item.viu = true;
+      // As palavras se acendem com a câmera pousando (ou já parada), não em plena viagem.
+      if (item.verso && !item.verso.viuEm && alfa > 0.2 && (!viagem || viagem.dur - viagem.t <= ACENDER_ANTES)) {
+        item.verso.viuEm = performance.now();
         item.el.classList.add('viu');
       }
     }
 
+    // Um quadro do voo. Parada, a câmera só balança (a deriva, as nuvens e as estrelas
+    // são do céu, no canvas): o HTML não é tocado e nenhum layout é lido.
     function laco(agora) {
       if (!vivo) return;
       id = requestAnimationFrame(laco);
@@ -414,22 +639,22 @@ export const capitulo = {
       ultimoT = agora;
       relogio += dt;
 
-      if (++semLer >= 30) lerProgresso();
-      const p = pLido;
-      const alvo = lerp(s0, sFim, p);
-      const falta = alvo - sCam;
-      // Um salto grande (retomar a leitura, ir ao fim) não vira uma viagem: chega quase lá e pousa.
-      if (Math.abs(falta) > 2.5) sCam = alvo - Math.sign(falta) * 0.5;
-      sCam = Math.abs(alvo - sCam) < 0.0004 ? alvo : amortecer(sCam, alvo, 5.5, dt);
+      if (viagem) {
+        viagem.t += dt * rapido;
+        if (viagem.t >= viagem.dur) {
+          sCam = viagem.para;
+          pousar();
+        } else {
+          sCam = lerp(viagem.de, viagem.para, embalo(viagem.t / viagem.dur));
+        }
+      }
 
       // Perto do botão a deriva assenta: o cordão acaba exatamente onde ele está.
       const e = voo.passo(sCam, relogio, 1 - suave((sCam - (sFim - 0.7)) / 0.6));
 
       if (sCam !== sPosto) {
         sPosto = sCam;
-        veuDaHora(e.hora, veuAgora);
-        const assentou = sCam === alvo;
-        for (const item of itens) colocar(item, assentou);
+        for (const item of itens) colocar(item);
         if (Math.abs(e.nevoa - ultimaNevoa) > 0.004) {
           ultimaNevoa = e.nevoa;
           nevoa.style.opacity = (e.nevoa * 0.94).toFixed(3);
@@ -442,12 +667,8 @@ export const capitulo = {
           chegou = agoraChegou;
           fim.classList.toggle('yn-chegou', chegou);
         }
-      }
-      // O botão vale assim que a rolagem chega ao fim, mesmo com a câmera ainda pousando.
-      const agoraPronto = p > 0.93;
-      if (agoraPronto !== pronto) {
-        pronto = agoraPronto;
-        fim.classList.toggle('yn-pronto', pronto);
+        // O fio de progresso da folha anda com a câmera, da primeira à última parada.
+        api.progresso?.(clamp((sCam - s0) / (sFim - s0)));
       }
 
       // Quadros pesados por um bom tempo: a tela perde resolução (até duas vezes).
@@ -462,68 +683,84 @@ export const capitulo = {
       }
     }
 
-    // A página corrida: o céu anda com a leitura e os versos se acendem ao chegar.
-    let pedido = 0;
-    const acertarPlano = () => {
-      pedido = 0;
-      if (!vivo) return;
-      const p = progresso();
-      fundo.style.setProperty('--yn-p', p.toFixed(4));
-      fundo.style.setProperty('--yn-n', suave((p - 0.6) / 0.3).toFixed(3));
-    };
-    let olheiro = null;
-
+    // A folha não rola: o palco tem a altura da janela. Só aqui (ao montar e ao mudar de tamanho) se lê layout.
     function medir() {
       H = rolagem?.el?.clientHeight || innerHeight;
       W = raiz.clientWidth || innerWidth;
       raiz.style.setProperty('--yn-vh', `${H}px`);
       if (voo) {
-        trilho.style.height = `${Math.round((S - 1) * H)}px`;
         voo.redimensionar(fundo.clientWidth || W, fundo.clientHeight || H);
         sPosto = -1;
-        lerProgresso();
-      } else {
-        acertarPlano();
       }
     }
 
     medir();
-    let pararRolagem = null;
+    marcar();
+    api.progresso?.(0);
     if (voo) {
-      sCam = alvoS();
-      rolagem?.el?.addEventListener('scroll', lerProgresso, { passive: true });
       // Os shaders são compilados já, atrás da folha fechada; as fotos sobem para a
-      // placa depois de ela abrir, uma a uma. Nada disso fica para o meio da rolagem.
+      // placa depois de ela abrir, uma a uma. Nada disso fica para o meio da viagem.
       try {
         voo.aquecer();
       } catch (erro) {
         console.warn('[carta] o céu não aqueceu; compila quando aparecer', erro);
       }
-      Promise.resolve(api.aberto).then(() => {
-        if (vivo) voo.adiantar();
-      });
       id = requestAnimationFrame(laco);
-      // Com o teclado, o botão chega ao foco antes de a leitura chegar ao fim.
-      botao.addEventListener('focus', () => {
-        if (!pronto && vivo) rolagem?.irPara?.(rolagem.el.scrollHeight);
-      });
     } else {
-      pararRolagem = rolagem?.aoRolar?.(() => {
-        if (!pedido) pedido = requestAnimationFrame(acertarPlano);
-      });
-      if (typeof IntersectionObserver === 'function') {
-        olheiro = new IntersectionObserver((entradas) => {
-          for (const entrada of entradas) {
-            if (!entrada.isIntersecting) continue;
-            entrada.target.classList.add('viu');
-            olheiro.unobserve(entrada.target);
-          }
-        }, { root: rolagem?.el || null, rootMargin: '0px 0px -12% 0px', threshold: 0.15 });
-        for (const v of versos) olheiro.observe(v);
-      } else {
-        for (const v of versos) v.classList.add('viu');
-      }
+      acenderCena();
     }
+
+    // O primeiro "Avançar" espera a folha abrir e o título acabar de florescer.
+    Promise.race([Promise.all(entradas), espera(7000)]).then(() => {
+      titulosProntos = true;
+      oferecer();
+    });
+    Promise.resolve(api.aberto).then((ok) => {
+      if (!vivo || ok === false) return;
+      abriu = true;
+      voo?.adiantar();
+      oferecer();
+    });
+
+    btAvancar.addEventListener('click', () => andar(1));
+    btVoltar.addEventListener('click', () => andar(-1));
+
+    // Teclado: seta direita, Espaço ou Enter avançam (fora de outro botão); seta esquerda volta.
+    const aoTeclar = (e) => {
+      peloTeclado = true;
+      if (!vivo || !abriu || fechando || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const alvo = e.target;
+      if (!(alvo instanceof Element)) return;
+      if (alvo !== document.body && alvo !== document.documentElement && !caixa.contains(alvo)) return;
+      // Com a bolsa ou a voz abertas por cima, as teclas são delas.
+      if (document.querySelector('#inventario[data-aberto], #voz[data-aberto]')) return;
+      if (alvo.closest('input, textarea, select, [contenteditable]')) return;
+      const emBotao = !!alvo.closest('button, a[href], [role="button"]');
+      const ativa = e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar';
+      let lado = 0;
+      if (e.key === 'ArrowRight') lado = 1;
+      else if (e.key === 'ArrowLeft') lado = -1;
+      else if (ativa && !emBotao) lado = 1;
+      // Tecla presa não atravessa o capítulo, nem pelo botão que tem o foco.
+      if (e.repeat) {
+        if (lado || (ativa && palco.contains(alvo))) e.preventDefault();
+        return;
+      }
+      if (!lado) return;
+      e.preventDefault();
+      andar(lado);
+    };
+    const aoApontar = () => {
+      peloTeclado = false;
+    };
+    document.addEventListener('keydown', aoTeclar);
+    document.addEventListener('pointerdown', aoApontar, { passive: true });
+
+    // Quem pede "vá até o fim" ou "volte ao começo" à folha (os testes, a releitura) fala com os passos.
+    const pararIr = rolagem?.aoIrPara?.((fracao, { imediato = false } = {}) => {
+      if (fracao >= 0.999) partir(ULTIMO, { imediato, curto: true });
+      else if (fracao <= 0.001) partir(0, { imediato, curto: true });
+    });
 
     let tamanho = `${W}x${H}`;
     const remedir = debounce(() => {
@@ -543,7 +780,11 @@ export const capitulo = {
     }
 
     botao.addEventListener('click', async () => {
-      if (botao.disabled || !vivo) return;
+      if (botao.disabled || !vivo || fechando) return;
+      fechando = true;
+      clearTimeout(timerBotoes);
+      esconder(btAvancar);
+      esconder(btVoltar);
       botao.disabled = true;
       // O fio engrossa e acende, o texto do botão se recolhe e a noite se fecha.
       raiz.classList.add('yn-fechando');
@@ -558,20 +799,27 @@ export const capitulo = {
         if (!vivo) return;
         vivo = false;
         cancelAnimationFrame(id);
-        cancelAnimationFrame(pedido);
-        pararRolagem?.();
-        rolagem?.el?.removeEventListener('scroll', lerProgresso);
+        clearTimeout(timerBotoes);
+        clearTimeout(timerTroca);
+        pararIr?.();
+        document.removeEventListener('keydown', aoTeclar);
+        document.removeEventListener('pointerdown', aoApontar);
         remedir.cancelar();
         observador?.disconnect();
-        olheiro?.disconnect();
         removeEventListener('resize', remedir);
         const gsap = api.gsap || window.gsap;
         gsap?.killTweensOf?.(raiz.querySelectorAll('.palavra'));
         voo?.destruir();
+        // Um capítulo atrasado (a folha já é de outro) não apaga o estado do outro em <html>.
+        const lugares = raiz.isConnected ? [raiz, document.documentElement] : [raiz];
+        for (const lugar of lugares) {
+          delete lugar.dataset.passo;
+          lugar.removeAttribute('data-viagem');
+        }
         raiz.classList.remove('yn', 'yn-3d', 'yn-plano', 'yn-fechando');
         raiz.style.removeProperty('--yn-vh');
         raiz.style.removeProperty('--yn-veu');
-        fundo.classList.remove('yn-fundo', 'yn-3d-fundo', 'yn-plano-fundo', 'yn-fundo-fechando');
+        fundo.classList.remove('yn-fundo', 'yn-3d-fundo', 'yn-plano-fundo', 'yn-fundo-fechando', 'yn-trocando');
         fundo.style.removeProperty('--yn-p');
         fundo.style.removeProperty('--yn-n');
         raiz.textContent = '';

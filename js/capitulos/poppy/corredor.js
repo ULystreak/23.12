@@ -5,8 +5,11 @@
      → { el, medir(), acender(), quadro(dt, u, t), projetar(x, y, z, saida),
          ancoraFim, destruir() }  ou  null, se o WebGL não subir.
    n: quantas paradas tem o corredor (uma a cada D metros); u: a parada em que
-   a câmera está (0 … n-1, fracionário). desvios[i]: para que lado a câmera
-   pende na parada i (m); olhares[i]: para onde ela vira o rosto (rad).
+   a câmera está (0 … n-1, fracionário; quem leva u é o poppy.js, no tempo,
+   de uma parada à seguinte). projetar() usa a câmera sem o balanço de
+   respiração: parada a câmera, a projeção das paradas não muda.
+   desvios[i]: para que lado a câmera pende na parada i (m); olhares[i]: para
+   onde ela vira o rosto (rad).
    cenas = { maos, fita, esteira }: o índice da parada de cada cena (ou -1).
    Um renderer só deste capítulo, sem sombras e sem pós-processamento: três
    luzes pontuais que acompanham as lâmpadas mais próximas, o resto é textura.
@@ -528,9 +531,12 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
   }
 
   const v = new THREE.Vector3();
+  // A câmera sem o balanço de quem respira: é por ela que o HTML das paradas é
+  // projetado. Com a câmera pousada, a projeção não muda e nada é escrito no DOM.
+  const calma = new THREE.Matrix4();
   /** Um ponto do mundo na tela: saida = { x, y (px), prof (m à frente da câmera) }. */
   function projetar(x, y, z, saida) {
-    v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+    v.set(x, y, z).applyMatrix4(calma);
     saida.prof = -v.z;
     v.applyMatrix4(camera.projectionMatrix);
     saida.x = (v.x * 0.5 + 0.5) * largura;
@@ -582,8 +588,12 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
 
     const camZ = -u * D;
     const passo = u * D * 1.9;
-    camera.position.set(entre(desvios, u) + Math.sin(t * 0.45) * 0.02, OLHO + Math.sin(passo) * 0.022, camZ);
-    camera.rotation.set(Math.sin(t * 0.31) * 0.006 - 0.02, entre(olhares, u) + Math.sin(passo * 0.5) * 0.008, clamp(-vel * 0.004, -0.03, 0.03));
+    camera.position.set(entre(desvios, u), OLHO + Math.sin(passo) * 0.022, camZ);
+    camera.rotation.set(-0.02, entre(olhares, u) + Math.sin(passo * 0.5) * 0.008, clamp(-vel * 0.004, -0.03, 0.03));
+    camera.updateMatrixWorld();
+    calma.copy(camera.matrixWorldInverse);
+    camera.position.x += Math.sin(t * 0.45) * 0.02; // o balanço de quem respira: só no desenho
+    camera.rotation.x += Math.sin(t * 0.31) * 0.006;
     camera.updateMatrixWorld();
 
     // Lâmpadas: pêndulo com mola; o vento de quem passa correndo empurra.

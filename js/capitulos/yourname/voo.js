@@ -1,12 +1,13 @@
 /* ============================================================================
-   O voo (capítulo 2): a cena 3D que a rolagem atravessa.
+   O voo (capítulo 2): a cena 3D que a câmera atravessa, de parada em parada.
    ============================================================================
    criarVoo(T, opções) monta, num canvas próprio dentro do fundo do pergaminho,
    o céu (do dia à noite), o mar de nuvens e os tufos, o lago, os montes, a
    cidadezinha, as estrelas, o cometa que se divide e o cordão trançado que vai
    na frente até o botão de guardar. A posição no voo é `s`, em paradas: cada
    bloco do capítulo ocupa um trecho [a, b] e a câmera anda D unidades por
-   parada.
+   parada. Quem diz o `s` de cada quadro é o capítulo (yourname.js), que leva
+   a câmera no tempo, de um pouso ao seguinte; aqui nada sabe de toque.
 
    Uma âncora é um ponto do espaço para um texto ou um quadro: fica parada no
    mundo até a câmera chegar à distância de leitura (sh), segue com ela até so
@@ -249,6 +250,8 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
 
   const alt = (s) => BAIXO * suave((s / S - 0.35) / 0.13);
   const xCam = (s) => 0.6 * Math.sin(s * 0.8);
+  // Quanto a câmera está dentro do mar de nuvens em `s` (0 fora, 1 no meio dele).
+  const nevoaEm = (s) => Math.exp(-(((alt(s) - (MAR_A + MAR_B) / 2) / 3.4) ** 2));
   const m4 = new T.Matrix4();
   const alvo = new T.Vector3();
   const CIMA = new T.Vector3(0, 1, 0);
@@ -622,7 +625,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   const figuras = [];
   const pares = [];
   // As fotos sobem para a placa uma a uma, antes de ela chegar a cada quadro:
-  // enviar na hora em que o quadro aparece trava a rolagem por um instante.
+  // enviar na hora em que o quadro aparece trava a viagem por um instante.
   const aEnviar = [];
   let adiantando = false;
   let quadrosAteEnviar = 0;
@@ -866,7 +869,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   /**
    * Desenha uma vez tudo o que o voo tem, num pixel só: os shaders do lago, das
    * estrelas, do cometa e dos quadros são compilados (e as geometrias enviadas)
-   * agora, atrás da folha que ainda vai desenrolar, e não no meio da rolagem.
+   * agora, atrás da folha que ainda vai desenrolar, e não no meio da viagem.
    */
   function aquecer() {
     if (morto) return;
@@ -952,7 +955,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     espelho.material.uniforms.uOpac.value = luzes * 0.4;
 
     // A travessia: por dentro da nuvem tudo fica da cor da luz.
-    estado.nevoa = Math.exp(-(((cy - meio) / 3.4) ** 2));
+    estado.nevoa = Math.exp(-(((cy - meio) / 3.4) ** 2)); // a mesma conta de nevoaEm, com a deriva
     // Longe da nuvem a névoa não aparece e a cor dela não é lida.
     if (estado.nevoa > 0.001) estado.corNevoa = `#${U.uLuz.value.getHexString()}`;
 
@@ -992,5 +995,8 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     tela.remove();
   }
 
-  return { tela, estado, ancorar, fimAnc, figura, par, projetar, redimensionar, baixar, aquecer, adiantar, passo, destruir };
+  /** A hora do céu (0 dia a 1 noite funda) com a câmera em `s`. */
+  const horaEm = (s) => horaDe(clamp(s / S));
+
+  return { tela, estado, ancorar, fimAnc, figura, par, projetar, nevoaEm, horaEm, redimensionar, baixar, aquecer, adiantar, passo, destruir };
 }

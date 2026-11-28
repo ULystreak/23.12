@@ -1,13 +1,17 @@
 /* ============================================================================
    CAPÍTULO 2: o filme (um voo pelo céu, do dia à noite)
    ============================================================================
-   Dois jeitos de mostrar o mesmo DOM (js/capitulos/yourname.js escolhe):
-   .yn-3d     o céu é um canvas WebGL no fundo; o palco fica preso à janela e
-              o JS põe cada peça (.yn-anc) na tela por transform e opacity.
-   .yn-plano  sem WebGL ou com movimento reduzido: página corrida, céu em
-              degradê que anda com a leitura (--yn-p), fotos em <img>.
-   O JS escreve --yn-vh, --yn-veu (a cor do véu pela hora; em 3D, só nas peças
-   que estão na tela), --yn-p e --yn-n.
+   O capítulo anda em passos e não rola: o palco tem a altura da janela, a
+   câmera vai sozinha de parada em parada e os botões de passo (.yn-passos)
+   ficam no rodapé. Dois jeitos de mostrar o mesmo DOM (yourname.js escolhe):
+   .yn-3d     o céu é um canvas WebGL no fundo e o JS põe cada peça (.yn-anc)
+              na tela por transform e opacity.
+   .yn-plano  sem WebGL ou com movimento reduzido: uma parada por vez
+              (.yn-cena / .yn-atual), céu em degradê que muda com o passo
+              (--yn-p), fotos em <img>, troca num esmaecer curto.
+   O JS escreve --yn-vh, --yn-veu (a cor do véu pela hora do céu em cada
+   parada, posta uma vez na peça e, no pouso, na barra dos passos), --yn-p e
+   --yn-n.
    ========================================================================== */
 
 .yn {
@@ -193,15 +197,99 @@ html.reduzido .yn-p {
   transform: translate3d(0, 6px, 0);
 }
 
-/* ---- o voo em 3D: o palco preso à janela ------------------------------------------ */
+/* ---- os passos: avançar e voltar, no rodapé da folha -------------------------------- */
 
-.yn-3d .yn-palco {
-  position: -webkit-sticky;
-  position: sticky;
-  top: 0;
+/* O palco é a janela inteira: nada rola. Ele guarda o foco enquanto a câmera anda. */
+.yn-palco {
+  position: relative;
   height: var(--yn-vh);
   overflow: hidden;
 }
+.yn-palco:focus,
+.yn-palco:focus-visible { outline: none; }
+/* "Avançar" fica sempre no meio; "voltar" entra à esquerda dele sem empurrá-lo. */
+.yn-passos {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--seguro-base) + clamp(16px, 3.4vh, 30px));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 max(16px, var(--seguro-dir)) 0 max(16px, var(--seguro-esq));
+  pointer-events: none;
+}
+/* Vidro da cor funda do céu daquela hora (a mesma do véu dos textos), filete dourado.
+   Sem backdrop-filter: por trás há um canvas que muda a cada quadro. */
+.yn-avancar,
+.yn-voltar {
+  --ui-fundo: rgba(var(--yn-veu), 0.84);
+  --ui-tinta: var(--ouro-claro);
+  --ui-borda: rgba(233, 194, 122, 0.46);
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-mola) var(--mola), opacity 0.26s linear, box-shadow var(--dur-ui) var(--curva-ui);
+}
+.yn-avancar {
+  grid-column: 2;
+  gap: 4px;
+  min-width: 148px;
+  padding: 0 16px 0 26px;
+  font-family: var(--fonte-titulo);
+  font-size: clamp(1.0625rem, 0.98rem + 0.5vw, 1.25rem);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.yn-avancar .ui-icone { width: 22px; height: 22px; }
+.yn-voltar {
+  grid-column: 1;
+  justify-self: end;
+  --ui-tinta: var(--yn-texto);
+  --ui-borda: rgba(233, 194, 122, 0.3);
+}
+/* Na viagem (e antes de o texto entrar) os botões não existem para o dedo nem para o olho. */
+.yn-avancar[disabled],
+.yn-voltar[disabled] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.16s;
+}
+.yn-avancar:focus-visible,
+.yn-voltar:focus-visible {
+  outline: 2px solid var(--ouro);
+  outline-offset: 4px;
+}
+.yn-avancar:focus-visible { border-radius: 999px; }
+.yn-voltar:focus-visible { border-radius: 50%; }
+html.reduzido .yn-avancar,
+html.reduzido .yn-voltar { transition: opacity 0.2s linear; }
+/* Aparelho deitado (pouca altura): o meio do rodapé é das legendas das fotos.
+   Os botões vão para os cantos: voltar à esquerda, avançar à direita. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .yn-passos { bottom: calc(var(--seguro-base) + 8px); }
+  .yn-voltar { justify-self: start; }
+  .yn-avancar {
+    grid-column: 3;
+    justify-self: end;
+    min-height: 48px;
+  }
+  /* Sem voo, a capa e o título cabem juntos na pouca altura. */
+  .yn-plano .yn-palco { --yn-rodape: calc(var(--seguro-base) + 64px); }
+  .yn-plano .yn-abre { gap: 16px; }
+  .yn-plano .yn-capa { width: auto; }
+  .yn-plano .yn-capa img {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(var(--yn-vh) * 0.3);
+  }
+}
+
+/* ---- o voo em 3D ---------------------------------------------------------------------- */
+
 .yn-3d .yn-abre,
 .yn-3d .yn-figura,
 .yn-3d .yn-par,
@@ -228,7 +316,7 @@ html.reduzido .yn-p {
 .yn-3d .yn-fim { pointer-events: none; }
 .yn-3d .yn-fim.yn-pronto { pointer-events: auto; }
 
-/* ---- a página corrida: sem WebGL ou com movimento reduzido -------------------------- */
+/* ---- sem voo (sem WebGL ou com movimento reduzido): uma parada por vez ---------------- */
 
 .yn-plano-fundo { background: var(--noite); }
 .yn-ceu2d {
@@ -238,6 +326,7 @@ html.reduzido .yn-p {
   width: 100%;
   height: 420%;
   transform: translate3d(0, calc(var(--yn-p, 0) * -76.19%), 0);
+  transition: opacity 0.22s linear;
   background:
     radial-gradient(ellipse 46% 2.2% at 18% 7%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
     radial-gradient(ellipse 54% 2.6% at 82% 12%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 70%),
@@ -252,6 +341,7 @@ html.reduzido .yn-p {
   position: absolute;
   inset: 0;
   opacity: var(--yn-n, 0);
+  transition: opacity 0.3s linear;
   background-image:
     radial-gradient(1.6px 1.6px at 12% 14%, #fff, transparent),
     radial-gradient(1.2px 1.2px at 27% 31%, #dfe6ff, transparent),
@@ -287,25 +377,34 @@ html.reduzido .yn-p {
   box-shadow: 0 0 10px rgba(255, 156, 203, 0.6);
   transform: rotate(-39deg) scaleX(0.7);
 }
+/* Na troca de parada o céu escurece um instante e volta já na hora seguinte. */
+.yn-trocando .yn-ceu2d { opacity: 0.3; }
+/* Cada parada fica no meio do espaço livre acima dos botões; só a atual aparece. */
 .yn-plano .yn-palco {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 var(--margem) calc(var(--yn-vh) * 0.16 + var(--seguro-base));
+  --yn-rodape: calc(var(--seguro-base) + 96px);
+  --yn-meio: calc((var(--yn-vh) + var(--seguro-topo) - var(--yn-rodape)) / 2);
+}
+.yn-plano .yn-cena {
+  position: absolute;
+  inset: var(--seguro-topo) 0 var(--yn-rodape);
+  width: min(calc(100% - 2 * var(--margem)), 34rem);
+  height: -webkit-fit-content;
+  height: fit-content;
+  margin: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s linear, visibility 0s linear 0.2s;
+}
+.yn-plano .yn-cena.yn-atual {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s linear;
 }
 .yn-plano .yn-abre {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 34px;
-  min-height: var(--yn-vh);
-  padding-top: var(--seguro-topo);
-}
-.yn-plano .yn-verso {
-  width: min(100%, 34rem);
-  margin: calc(var(--yn-vh) * 0.2) 0;
 }
 .yn-moldura {
   overflow: hidden;
@@ -313,22 +412,20 @@ html.reduzido .yn-p {
   border-radius: 14px;
   box-shadow: 0 14px 40px rgba(3, 5, 18, 0.45);
 }
+/* A foto cabe na janela junto com a legenda e os botões. */
 .yn-moldura img {
   display: block;
   width: 100%;
   height: auto;
+  max-height: calc(var(--yn-vh) * 0.5);
+  object-fit: cover;
 }
 .yn-capa { width: min(100%, 30rem); }
-.yn-plano .yn-figura {
-  width: min(100%, 40rem);
-  margin: calc(var(--yn-vh) * 0.1) 0;
-}
+.yn-capa img { max-height: calc(var(--yn-vh) * 0.36); }
+.yn-plano .yn-figura { width: min(calc(100% - 2 * var(--margem)), 40rem); }
 .yn-plano .yn-par {
-  position: relative;
   display: flex;
   justify-content: space-between;
-  width: min(100%, 34rem);
-  margin: calc(var(--yn-vh) * 0.1) 0;
 }
 .yn-plano .yn-par-lado {
   width: 48%;
@@ -345,41 +442,48 @@ html.reduzido .yn-p {
   background: var(--fio);
   box-shadow: 0 0 8px 1px var(--fio-brilho);
 }
-/* O nó: uma volta do cordão. */
-.yn-no {
-  display: grid;
-  place-items: center;
-  height: 110px;
-}
-.yn-no-laco {
-  width: 54px;
-  height: 54px;
-  border: 4px solid var(--fio);
-  border-radius: 50%;
-  box-shadow: 0 0 12px var(--fio-brilho), inset 0 0 8px var(--fio-brilho);
-}
-/* O cordão desce pela margem e vira o sublinhado do botão. */
+/* O cordão desce pela margem depois da abertura e, na última parada, vira o
+   sublinhado do botão. */
 .yn-fita {
   position: absolute;
   left: 11px;
-  top: calc(var(--yn-vh) * 0.9);
-  bottom: calc(var(--yn-vh) * 0.16 + var(--seguro-base));
+  top: 0;
+  bottom: 0;
   width: 5px;
-  border-radius: 5px;
+  border-radius: 0 0 5px 5px;
   background: repeating-linear-gradient(135deg, #e3283c 0 5px, #a80f22 5px 8px, #ff5a66 8px 10px);
   box-shadow: 0 0 10px var(--fio-brilho);
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+.yn-andou .yn-fita { opacity: 1; }
+.yn-no-fim .yn-fita { bottom: calc(var(--yn-vh) - var(--yn-meio) - 26px); }
+/* O nó: uma volta do cordão, na margem, a partir da parada que vem depois dele. */
+.yn-no {
+  position: absolute;
+  left: 2px;
+  top: 34%;
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+.yn-no.yn-atado { opacity: 1; }
+.yn-no-laco {
+  display: block;
+  width: 23px;
+  height: 23px;
+  border: 4px solid var(--fio);
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--fio-brilho), inset 0 0 6px var(--fio-brilho);
 }
 .yn-plano .yn-fim {
-  position: relative;
   display: flex;
   justify-content: center;
   width: 100%;
-  margin-top: calc(var(--yn-vh) * 0.16);
 }
 .yn-plano .yn-fim::before {
   content: "";
   position: absolute;
-  left: calc(11px - var(--margem));
+  left: 11px;
   right: 50%;
   bottom: 0;
   height: 3px;
