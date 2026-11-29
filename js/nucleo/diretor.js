@@ -134,11 +134,23 @@ function gravarRetomada(mudar) {
   return undefined;
 }
 
+// A faixa que veio no ?musica de uma retomada e só toca no primeiro gesto dela.
+let faixaPendente = -1;
+
+// A retomada só leva a música que está tocando (pausada por ela, fica pausada).
+// Antes do primeiro gesto de uma retomada, leva a que ainda vai religar.
+function faixaDaRetomada(som) {
+  const indice = som?.estado?.indice ?? -1;
+  if (som?.estado?.tocando && Number.isInteger(indice) && indice >= 0) return indice;
+  return indice < 0 ? faixaPendente : -1;
+}
+
 function marcarRetomada(cena, som) {
   gravarRetomada((r) => {
     r.cena = cena;
-    const indice = som?.estado?.indice;
-    if (Number.isInteger(indice) && indice >= 0) r.musica = indice;
+    const indice = faixaDaRetomada(som);
+    if (indice >= 0) r.musica = indice;
+    else delete r.musica;
     r.oculto = document.hidden ? r.oculto || Date.now() : 0;
   });
 }
@@ -160,14 +172,18 @@ function limparEndereco() {
 
 function seguirFaixa(som) {
   if (typeof som?.aoMudar !== 'function') return;
-  let ultimo = som.estado?.indice ?? -1;
+  let ultimo = faixaDaRetomada(som);
   som.aoMudar(() => {
-    const indice = som.estado?.indice ?? -1;
-    if (indice === ultimo || indice < 0) return;
+    // Troca de faixa, play e pausa: a retomada acompanha o que está tocando.
+    const indice = faixaDaRetomada(som);
+    if (indice === ultimo) return;
     ultimo = indice;
     const cena = document.documentElement.dataset.cena;
     if (!RETOMAR.has(cena)) return;
-    gravarRetomada((r) => { r.musica = indice; });
+    gravarRetomada((r) => {
+      if (indice >= 0) r.musica = indice;
+      else delete r.musica;
+    });
   });
 }
 
@@ -257,6 +273,8 @@ export function criarDiretor() {
 
       const { conteudo } = ctx;
       const params = new URLSearchParams(location.search);
+      const pedida = params.has('musica') ? Number(params.get('musica')) : -1;
+      faixaPendente = Number.isInteger(pedida) && pedida >= 0 ? pedida : -1;
       const marcaMenu = params.get('menu');
       if (marcaMenu === '0' || marcaMenu === '1') {
         lembrarMenu(marcaMenu === '1');

@@ -629,6 +629,18 @@
   .visor-rodape { padding-top: 6px; }
   .visor-cartao { min-height: min(var(--maxA), 180px); gap: 12px; padding: 16px 14px 10px; }
   .cartao-glifo { width: 44px; height: 33px; padding: 16px 10px; }
+  /* Deitado, a fileira de perto desce até a faixa de #acoes: a pílula desce
+     para a borda de baixo (meio dentro da faixa da barrinha do iPhone, que
+     não atrapalha o toque), fora das cartas, e não engole o toque nelas. */
+  .cartas-chao-seguir {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(max(4px, var(--seguro-base) / 2) - var(--seguro-base) - clamp(48px, 12vh, 112px));
+    width: fit-content;
+    min-height: 44px;
+    margin: 0 auto;
+  }
 }
 
 /* ---- a versão calma ------------------------------------------------------------ */

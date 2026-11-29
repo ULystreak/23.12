@@ -525,6 +525,17 @@ export function portao(ctx, cena) {
       'data-tom': 'noite',
       href: enderecoDaCena('menu', {}, som),
     }, [svg(ICONE_VOLTAR), el('span', null, rot.voltar)]));
+    // O ?musica= da chegada já saiu do endereço e o som só toca no primeiro gesto:
+    // sem faixa tocando, o Voltar leva a que veio no endereço (amb.params é de antes).
+    const faixaDaChegada = amb?.params?.get('musica');
+    const refazerVoltar = () => {
+      const i = som?.estado?.indice;
+      const extra = (Number.isInteger(i) && i >= 0) || !faixaDaChegada ? {} : { musica: faixaDaChegada };
+      voltar.href = enderecoDaCena('menu', extra, som);
+    };
+    refazerVoltar();
+    voltar.addEventListener('pointerdown', refazerVoltar);
+    voltar.addEventListener('click', refazerVoltar);
     const caixa = el('div', { class: 'menu-portao ui-escuro' }, [toque, voltar]);
 
     // O furo é medido em repouso: a etiqueta balança em volta dele.

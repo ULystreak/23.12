@@ -79,6 +79,10 @@ const ENTRAR_LIVRE_MS = 760;
 // nela) e a câmera sobe pelo crepúsculo até a luz tomar a tela; aí a carta se guarda.
 const SAIDA = 4; // s: da última parada até a luz tomar a tela
 const SAIDA_NO_TOQUE = 1.1; // s de relógio: quem toca em guardar não espera o voo inteiro
+// O Modo Pouca Energia do iPhone prende a página em 30 quadros (~33 ms): a resolução não desce por isso.
+const TETO_30 = [0.031, 0.036]; // s: a média de quem está preso em 30 quadros
+const QUADRO_CURTO = 0.027; // s: quadro que chegou antes disso prova que o aparelho passa de 30
+const CURTOS_TOLERADOS = 0.05; // da janela (um quadro atrasado encurta o seguinte)
 const SAIDA_PISO = 1.2; // s de relógio: o mínimo de botão para quem chegou ao fim (mesmo num pulo)
 const LEITURA_MIN = 2.5; // s depois de o texto acabar de entrar
 const LEITURA_MAX = 9;
@@ -469,6 +473,8 @@ export const capitulo = {
     // A saída sozinha. fase 0: nada; 1: lendo a última parada; 2: voando para a luz.
     const saida = { fase: 0, t: 0, vel: 1 };
     let timerSaida = 0;
+    let saidaEm = 0; // quando (performance.now) o timerSaida dispara
+    let saidaResto = -1; // ms que faltavam quando a aba se escondeu (-1: nada guardado)
     let timerFim = 0;
     let fechou = false;
     let luzPosta = '';
@@ -484,7 +490,7 @@ export const capitulo = {
     let ultimaNevoa = -1;
     let kAntes = 0;
     let chegou = false;
-    const lento = { soma: 0, n: 0, vezes: 0 };
+    const lento = { soma: 0, n: 0, vezes: 0, curtos: 0 };
 
     // O estado, para os testes e para o CSS: na raiz do capítulo e em <html>.
     function marcar() {
@@ -780,10 +786,17 @@ export const capitulo = {
       if (relogio > 3 && lento.vezes < 2) {
         lento.soma += dt;
         lento.n += 1;
+        if (dt < QUADRO_CURTO) lento.curtos += 1;
         if (lento.n >= 90) {
-          if (lento.soma / lento.n > 0.0215 && voo.baixar()) lento.vezes += 1;
+          const media = lento.soma / lento.n;
+          // Preso em 30 quadros (Modo Pouca Energia do iPhone): ~33 ms e quase nenhum quadro
+          // curto. Baixar a resolução não daria fluidez, só tiraria nitidez: o vigia para.
+          const preso30 = media > TETO_30[0] && media < TETO_30[1] && lento.curtos <= lento.n * CURTOS_TOLERADOS;
+          if (preso30) lento.vezes = 2;
+          else if (media > 0.0215 && voo.baixar()) lento.vezes += 1;
           lento.soma = 0;
           lento.n = 0;
+          lento.curtos = 0;
         }
       }
     }
@@ -859,6 +872,7 @@ export const capitulo = {
       peloTeclado = false;
     };
     document.addEventListener('keydown', aoTeclar);
+    document.addEventListener('visibilitychange', aoVisibilidade);
     document.addEventListener('pointerdown', aoApontar, { passive: true });
 
     // Quem pede "vá até o fim" ou "volte ao começo" à folha (os testes, a releitura) fala com os passos.
@@ -903,18 +917,42 @@ export const capitulo = {
       }
       const leitura = clamp(LEITURA_BASE + letras * LEITURA_LETRA, LEITURA_MIN, LEITURA_MAX);
       saida.fase = 1;
-      timerSaida = setTimeout(sairSozinha, Math.max(SAIDA_PISO * 1000, acender + (leitura * 1000) / rapido));
+      armarTimerSaida(Math.max(SAIDA_PISO * 1000, acender + (leitura * 1000) / rapido));
+    }
+    function armarTimerSaida(ms) {
+      clearTimeout(timerSaida);
+      saidaResto = -1;
+      // Armado já escondido: guarda tudo para quando a aba voltar.
+      if (document.hidden) {
+        saidaResto = ms;
+        return;
+      }
+      saidaEm = performance.now() + ms;
+      timerSaida = setTimeout(sairSozinha, ms);
+    }
+    // Aba oculta (troca de app): o relógio da leitura para, como o resto da carta, e
+    // volta com o que faltava; a saída não acontece escondida.
+    function aoVisibilidade() {
+      if (!vivo || saida.fase !== 1) return;
+      if (document.hidden) {
+        if (saidaResto >= 0) return;
+        clearTimeout(timerSaida);
+        saidaResto = Math.max(0, saidaEm - performance.now());
+      } else if (saidaResto >= 0) {
+        armarTimerSaida(saidaResto);
+      }
     }
     // Voltar durante a leitura cancela; depois que o voo começa, não tem volta.
     function desarmarSaida() {
       clearTimeout(timerSaida);
+      saidaResto = -1;
       if (saida.fase === 1) saida.fase = 0;
     }
     function sairSozinha() {
       if (!vivo || fechando || saida.fase !== 1 || passo !== ULTIMO || viagem) return;
       // A folha ainda abrindo, ou a bolsa ou a voz por cima: espera mais um pouco.
       if (!abriu || document.querySelector('#inventario[data-aberto], #voz[data-aberto]')) {
-        timerSaida = setTimeout(sairSozinha, 500);
+        armarTimerSaida(500);
         return;
       }
       if (voo) {
@@ -987,6 +1025,7 @@ export const capitulo = {
         clearTimeout(timerFim);
         pararIr?.();
         document.removeEventListener('keydown', aoTeclar);
+        document.removeEventListener('visibilitychange', aoVisibilidade);
         document.removeEventListener('pointerdown', aoApontar);
         remedir.cancelar();
         observador?.disconnect();

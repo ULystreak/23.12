@@ -76,6 +76,8 @@ export function ligarToque({ mundo, inventario, pergaminho }) {
   const passivo = { passive: true };
   // Na captura: vê a bolsa, o visor e o mini ainda abertos, antes que este mesmo toque os feche.
   window.addEventListener('pointerdown', (e) => {
+    // Um segundo dedo não rouba o aperto do primeiro (senão a fuga ficaria presa).
+    if (!e.isPrimary && aperto !== null) return;
     aperto = e.isPrimary && e.button === 0 && livre(e) ? e.pointerId : null;
     if (aperto !== null) fugir(e);
   }, { passive: true, capture: true });

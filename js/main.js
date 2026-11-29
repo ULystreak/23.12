@@ -22,6 +22,10 @@ import { criarInventario } from './inventario.js';
 // primeira tela (a senha não usa folha, bolso, hora nem toque no mundo).
 // As folhas de estilo das cenas depois da tela preta (data-depois no index.html)
 // não seguram a primeira pintura; o mundo só monta com todas elas valendo.
+// Uma folha que já falhou (rede instável) chega marcada com data-falhou pelo
+// onerror do index.html e não segura nada; e nenhuma espera passa de 8 s, para
+// o mundo nunca ficar pendurado numa folha que não responde.
+const ESPERA_ESTILOS_MS = 8000;
 const estilosProntos = () => Promise.all([...document.querySelectorAll('link[data-depois]')].map((folha) => {
   if (folha.media !== 'print') return null;
   return new Promise((resolve) => {
@@ -30,9 +34,11 @@ const estilosProntos = () => Promise.all([...document.querySelectorAll('link[dat
       resolve();
     };
     if (folha.sheet) pronto();
+    else if ('falhou' in folha.dataset) resolve();
     else {
       folha.addEventListener('load', pronto, { once: true });
       folha.addEventListener('error', resolve, { once: true });
+      setTimeout(resolve, ESPERA_ESTILOS_MS);
     }
   });
 }));
@@ -228,13 +234,15 @@ function manterTelaAcesa(diretor) {
 }
 
 // Recarrega a página na cena atual, sem WebGL, levando a música que tocava.
+// Se o mundo falhou antes de o diretor rodar (sem cena nem som ainda), a cena e
+// a faixa pedidas no endereço seguem como estavam.
 function recarregarLeve(som) {
   const params = new URLSearchParams(location.search);
-  params.set('cena', document.documentElement.dataset.cena || 'inicio');
+  params.set('cena', document.documentElement.dataset.cena || params.get('cena') || 'inicio');
   params.set('webgl', '0');
   const indice = som?.estado?.indice;
   if (som?.estado?.tocando && Number.isInteger(indice) && indice >= 0) params.set('musica', String(indice));
-  else params.delete('musica');
+  else if (som) params.delete('musica');
   location.replace(`${location.pathname}?${params}`);
 }
 

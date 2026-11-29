@@ -256,6 +256,7 @@ export async function cenaSenha(ctx) {
 
   async function errar(motivo, resposta) {
     conferindo = true;
+    const errado = campo.value;
     const comum = !motivo && !resposta;
     if (comum) erros += 1;
     if (resposta) {
@@ -273,11 +274,18 @@ export async function cenaSenha(ctx) {
       acertou();
       return;
     }
-    campo.value = '';
-    tamanho = 0;
-    forma.removeAttribute('data-tem');
-    ir.tabIndex = -1;
-    acender(0, 0.6);
+    // Sai só o palpite errado: o que ela digitou durante o tremor fica e é conferido.
+    const depois = campo.value.startsWith(errado) ? campo.value.slice(errado.length) : campo.value;
+    campo.value = depois;
+    tamanho = depois.length;
+    forma.toggleAttribute('data-tem', tamanho > 0);
+    ir.tabIndex = depois ? 0 : -1;
+    if (depois && igual(depois)) {
+      conferindo = false;
+      acertou();
+      return;
+    }
+    acender(tamanho, 0.6);
     aviso.textContent = resposta
       || (motivo === 'cedo' ? texto(dados.cedo) || 'Ainda não. Volta no dia certo.' : texto(dados.erro) || 'Senha errada.');
     gsap.fromTo(aviso, { opacity: 0, y: calmo ? 0 : 6 }, { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out', clearProps: 'transform' });

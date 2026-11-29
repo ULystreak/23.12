@@ -37,7 +37,14 @@ export function criarRecursos(conteudo) {
 
   function imagem(endereco) {
     if (typeof endereco !== 'string' || !endereco) return Promise.resolve(null);
-    if (!cache.has(endereco)) cache.set(endereco, carregarImagem(endereco));
+    if (!cache.has(endereco)) {
+      // Uma falha passageira (rede) não fica guardada: o próximo pedido tenta de novo.
+      const p = carregarImagem(endereco);
+      cache.set(endereco, p);
+      p.then((r) => {
+        if (!r && cache.get(endereco) === p) cache.delete(endereco);
+      });
+    }
     return cache.get(endereco);
   }
 

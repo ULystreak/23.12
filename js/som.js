@@ -545,7 +545,13 @@ export function criarSom(conteudo, amb) {
     if (!pausadoPelaAba) return;
     pausadoPelaAba = false;
     acordar();
-    if (estado.tocando) audio.play().catch(() => {});
+    if (!estado.tocando) return;
+    // Como em reanimar(): a rampa vai junto com o play(). Se a aba se escondeu
+    // com o play() de uma faixa nova ainda pendente, o tocar() saiu por
+    // AbortError antes da rampa de entrada e o ganho ficou em 0.
+    zerar();
+    audio.play().catch(() => {});
+    rampa(estado.volume, 0.6);
   });
 
   /* ---- API ---- */
