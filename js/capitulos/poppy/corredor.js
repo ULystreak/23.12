@@ -55,7 +55,27 @@ const suave = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cenas, aoFaiscar, aoPerder }) {
+// Se a montagem falha depois de o canvas entrar no fundo (ex.: um navegador sem
+// roundRect nas texturas), o canvas opaco e nunca desenhado cobriria a versão
+// plana e o contexto WebGL ficaria preso. O erro sobe, mas sem deixar nada.
+export function criarCorredor(opcoes) {
+  let canvas = null;
+  let renderer = null;
+  try {
+    return montarCorredor(opcoes, (c, r) => { canvas = c; renderer = r; });
+  } catch (erro) {
+    try {
+      renderer?.dispose();
+      renderer?.forceContextLoss();
+    } catch {
+      /* o contexto já tinha ido */
+    }
+    canvas?.remove();
+    throw erro;
+  }
+}
+
+function montarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cenas, aoFaiscar, aoPerder }, registrar) {
   const canvas = document.createElement('canvas');
   canvas.className = 'pp-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -65,6 +85,7 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
   } catch {
     return null;
   }
+  registrar(canvas, renderer);
   const dprTeto = Math.min(window.devicePixelRatio || 1, amb.toque ? 1.5 : 2);
   const dprPiso = Math.min(1, dprTeto);
   let dpr = dprTeto;

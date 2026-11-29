@@ -880,6 +880,12 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     folha.append(painel);
     marcarCentro();
     medir();
+    // Faixa descartada enquanto as capas chegavam (entre o validas() do escolher
+    // e o aoDescartar.add acima) não avisou ninguém: sai agora. Se não sobrar
+    // nenhuma, semFaixa encerra e a carta segue sem escolher.
+    for (const l of linhas) {
+      if (fora.has(l.faixa.indice)) semFaixa(l.faixa.indice);
+    }
     (async () => {
       await quadro();
       await quadro();

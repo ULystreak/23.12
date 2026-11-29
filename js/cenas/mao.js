@@ -1014,8 +1014,9 @@ function criarSeguidor(ctx, { z0, x0, pulsoPx, cam, aoParar }) {
   function lerAncora() {
     if (ancoraExtra && !soltando && Number.isFinite(ancoraExtra.x)) return ancoraExtra;
     const env = estado.envelope;
-    // A carta escondida (até o clarão do encontro) não segura o fio no ar.
-    if (!env || (ok && env.grupo?.visible === false)) return null;
+    // A carta escondida (até o clarão do encontro) não segura o fio no ar. No
+    // modo leve ela continua no DOM, só transparente: por isso a marca do estado.
+    if (!env || estado.cartaEscondida || (ok && env.grupo?.visible === false)) return null;
     let a = null;
     try {
       a = env.ancoraFio || null;

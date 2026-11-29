@@ -29,6 +29,9 @@
 import { clamp, el, svg, objetoLeve, vetorLeve, semente } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 
+// Teto da compilação dos shaders do envelope (ver preparar()).
+const PRAZO_COMPILAR_MS = 1500;
+
 /* ---- medidas (metros) ----------------------------------------------------------- */
 
 const W = 0.23; // largura
@@ -1927,7 +1930,13 @@ function criarEnvelope3D(mundo, opcoes = {}) {
       } finally {
         trocar(false);
       }
-      resolve(Promise.all([primeira, segunda]));
+      // Guarda de 1,5 s, como as pétalas do mundo.js: se o contexto WebGL cai
+      // no meio da compilação, compileAsync nunca resolve e a carta travaria
+      // esperando o envelope. Passado o prazo ele entra assim mesmo.
+      resolve(Promise.race([
+        Promise.all([primeira, segunda]),
+        new Promise((pronto) => setTimeout(pronto, PRAZO_COMPILAR_MS)),
+      ]));
     }).then(() => {}, (erro) => console.error('[carta] preparar envelope', erro));
     return preparo;
   }
