@@ -75,6 +75,17 @@ const ENTRAR_MS = 300;
 const SAIR_LIVRE_MS = 460;
 const ENTRAR_LIVRE_MS = 760;
 
+// A saída sozinha, na última parada: um tempo de leitura (pelo tamanho do que há
+// nela) e a câmera sobe pelo crepúsculo até a luz tomar a tela; aí a carta se guarda.
+const SAIDA = 4; // s: da última parada até a luz tomar a tela
+const SAIDA_NO_TOQUE = 1.1; // s de relógio: quem toca em guardar não espera o voo inteiro
+const SAIDA_PISO = 1.2; // s de relógio: o mínimo de botão para quem chegou ao fim (mesmo num pulo)
+const LEITURA_MIN = 2.5; // s depois de o texto acabar de entrar
+const LEITURA_MAX = 9;
+const LEITURA_BASE = 1.6;
+const LEITURA_LETRA = 0.05; // s por letra
+const LUZ_SAIDA = '#fff0e2';
+
 const SETA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>';
 const SETA_VOLTA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>';
 
@@ -455,6 +466,12 @@ export const capitulo = {
     let timerTroca = 0;
     let cenaAtual = null;
     let veuDaBarra = '';
+    // A saída sozinha. fase 0: nada; 1: lendo a última parada; 2: voando para a luz.
+    const saida = { fase: 0, t: 0, vel: 1 };
+    let timerSaida = 0;
+    let timerFim = 0;
+    let fechou = false;
+    let luzPosta = '';
 
     const P = { x: 0, y: 0, dist: 1 };
     let id = 0;
@@ -492,6 +509,7 @@ export const capitulo = {
     // A câmera vai sair (ou a folha vai fechar): os botões somem e nada mais vale toque.
     function recolher() {
       clearTimeout(timerBotoes);
+      desarmarSaida();
       textoEntrou = false;
       const foco = document.activeElement;
       if (foco === btAvancar || foco === btVoltar || foco === botao) palco.focus({ preventScroll: true });
@@ -546,6 +564,7 @@ export const capitulo = {
         botao.disabled = false;
         fim.classList.add('yn-pronto');
       }
+      if (passo === ULTIMO) armarSaida();
       clearTimeout(timerBotoes);
       timerBotoes = setTimeout(() => {
         textoEntrou = true;
@@ -599,7 +618,7 @@ export const capitulo = {
 
     /** Leva à parada `destino`. `imediato`: sem viagem. `curto`: de longe, aparece perto e pousa. */
     function partir(destino, { imediato = false, curto = false } = {}) {
-      if (!vivo || fechando) return;
+      if (!vivo || fechando || saida.fase >= 2) return;
       const i = clamp(Math.round(Number(destino) || 0), 0, ULTIMO);
       if (i === passo && !viagem) return;
       const antes = passo;
@@ -716,7 +735,27 @@ export const capitulo = {
       }
 
       // Perto do botão a deriva assenta: o cordão acaba exatamente onde ele está.
-      const e = voo.passo(sCam, relogio, 1 - suave((sCam - (sFim - 0.7)) / 0.6), rota);
+      // A saída: o tempo dela corre aqui; o desenho é do voo (voo.js).
+      let sai = 0;
+      if (saida.fase === 2) {
+        saida.t = Math.min(SAIDA, saida.t + dt * saida.vel);
+        sai = saida.t / SAIDA;
+      }
+
+      const e = voo.passo(sCam, relogio, 1 - suave((sCam - (sFim - 0.7)) / 0.6), rota, sai);
+
+      if (sai > 0) {
+        // No fim, a luz toma a tela inteira (a mesma camada da névoa, sem filtro).
+        const luz = suave((sai - 0.64) / 0.36).toFixed(3);
+        if (luz !== luzPosta) {
+          luzPosta = luz;
+          nevoa.style.opacity = luz;
+        }
+        if (sai >= 1 && !fechou) {
+          if (fechando) concluir();
+          else guardar();
+        }
+      }
 
       if (sCam !== sPosto) {
         sPosto = sCam;
@@ -845,19 +884,96 @@ export const capitulo = {
       addEventListener('resize', remedir);
     }
 
-    botao.addEventListener('click', async () => {
-      if (botao.disabled || !vivo || fechando) return;
+    /* ---- a saída: lê, voa para a luz e a carta se guarda sozinha --------------------- */
+
+    // Quanto esperar na última parada (ms): o texto acabar de se acender (tempo de
+    // verdade) mais a leitura, pelo tamanho do que há nela; nunca menos que o piso.
+    function armarSaida() {
+      if (fechando || saida.fase >= 2) return;
+      clearTimeout(timerSaida);
+      const p = pousos[ULTIMO];
+      let acender = 0;
+      let letras = fraseFechar.length;
+      if (p.tipo === 'texto') {
+        letras = (p.el.textContent || '').length / 2; // a frase está duas vezes: a falada e a acesa
+        if (!p.el.classList.contains('yn-aceso')) {
+          const agora = performance.now();
+          acender = reduzido ? 500 : Math.max(0, (p.viuEm || agora) + (p.palavras - 1) * PALAVRA_MS + ACENDER_MS - agora);
+        }
+      }
+      const leitura = clamp(LEITURA_BASE + letras * LEITURA_LETRA, LEITURA_MIN, LEITURA_MAX);
+      saida.fase = 1;
+      timerSaida = setTimeout(sairSozinha, Math.max(SAIDA_PISO * 1000, acender + (leitura * 1000) / rapido));
+    }
+    // Voltar durante a leitura cancela; depois que o voo começa, não tem volta.
+    function desarmarSaida() {
+      clearTimeout(timerSaida);
+      if (saida.fase === 1) saida.fase = 0;
+    }
+    function sairSozinha() {
+      if (!vivo || fechando || saida.fase !== 1 || passo !== ULTIMO || viagem) return;
+      // A folha ainda abrindo, ou a bolsa ou a voz por cima: espera mais um pouco.
+      if (!abriu || document.querySelector('#inventario[data-aberto], #voz[data-aberto]')) {
+        timerSaida = setTimeout(sairSozinha, 500);
+        return;
+      }
+      if (voo) {
+        som?.efeito?.('brilho');
+        decolar();
+      } else {
+        guardar();
+      }
+    }
+    // O voo de saída começa: o "Voltar" some, o botão de guardar se apaga (e ainda vale).
+    function decolar() {
+      saida.fase = 2;
+      saida.t = 0;
+      saida.vel = rapido;
+      clearTimeout(timerBotoes);
+      if (document.activeElement === btVoltar) palco.focus({ preventScroll: true });
+      esconder(btAvancar);
+      esconder(btVoltar);
+      nevoa.style.backgroundColor = LUZ_SAIDA;
+      // O fio engrossa e acende, o texto do botão se recolhe.
+      raiz.classList.add('yn-fechando', 'yn-saindo');
+    }
+    function concluir() {
+      if (fechou || !vivo) return;
+      fechou = true;
+      clearTimeout(timerFim);
+      api.fechar?.();
+    }
+    // Guardar a carta: pelo toque no botão ou no fim da saída sozinha. Uma vez só.
+    function guardar() {
+      if (!vivo || fechando) return;
       fechando = true;
       clearTimeout(timerBotoes);
+      clearTimeout(timerSaida);
       esconder(btAvancar);
       esconder(btVoltar);
       botao.disabled = true;
-      // O fio engrossa e acende, o texto do botão se recolhe e a noite se fecha.
       raiz.classList.add('yn-fechando');
-      fundo.classList.add('yn-fundo-fechando');
+      if (!voo) {
+        // Sem voo, a noite se fecha.
+        fundo.classList.add('yn-fundo-fechando');
+        timerFim = setTimeout(concluir, reduzido ? 500 : 1100);
+        return;
+      }
+      if (saida.fase < 2) decolar();
+      if (saida.t >= SAIDA) {
+        concluir();
+        return;
+      }
+      // No toque, o voo que falta cabe em pouco mais de um segundo. Quem fecha é o
+      // laço, ao fim dele; o timer é a reserva (aba parada, quadros travados).
+      const resta = Math.min(SAIDA_NO_TOQUE, (SAIDA - saida.t) / saida.vel);
+      saida.vel = (SAIDA - saida.t) / resta;
+      timerFim = setTimeout(concluir, resta * 1000 + 500);
+    }
+    botao.addEventListener('click', () => {
+      if (botao.disabled || !vivo || fechando) return;
       som?.efeito?.('toque');
-      await espera(reduzido ? 500 : 1100);
-      if (vivo) api.fechar?.();
+      guardar();
     });
 
     return {
@@ -867,6 +983,8 @@ export const capitulo = {
         cancelAnimationFrame(id);
         clearTimeout(timerBotoes);
         clearTimeout(timerTroca);
+        clearTimeout(timerSaida);
+        clearTimeout(timerFim);
         pararIr?.();
         document.removeEventListener('keydown', aoTeclar);
         document.removeEventListener('pointerdown', aoApontar);
@@ -882,7 +1000,7 @@ export const capitulo = {
           delete lugar.dataset.passo;
           lugar.removeAttribute('data-viagem');
         }
-        raiz.classList.remove('yn', 'yn-3d', 'yn-plano', 'yn-fechando');
+        raiz.classList.remove('yn', 'yn-3d', 'yn-plano', 'yn-fechando', 'yn-saindo');
         raiz.style.removeProperty('--yn-vh');
         raiz.style.removeProperty('--yn-veu');
         fundo.classList.remove('yn-fundo', 'yn-3d-fundo', 'yn-plano-fundo', 'yn-fundo-fechando', 'yn-trocando');

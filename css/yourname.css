@@ -196,6 +196,12 @@ html.reduzido .yn-p {
   opacity: 0;
   transform: translate3d(0, 6px, 0);
 }
+/* A saída: a câmera vai passar por ele, e o botão se apaga (ainda vale o toque). */
+/* (a opacidade do rodapé é posta em linha pelo voo; na saída ele já não a reescreve) */
+.yn-saindo .yn-fim {
+  opacity: 0 !important;
+  transition: opacity 0.7s var(--curva-ui) 0.15s;
+}
 
 /* ---- os passos: avançar e voltar, no rodapé da folha -------------------------------- */
 

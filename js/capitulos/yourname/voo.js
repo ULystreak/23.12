@@ -689,6 +689,36 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   ponta.renderOrder = 9;
   cena.add(ponta);
 
+  // A luz da saída: fica no céu, à frente e acima da última parada (de onde veio o
+  // cometa). A câmera sobe para ela e ela cresce até tomar a tela. Mesmo programa e
+  // mesma textura da ponta do cordão: nada novo a compilar no meio do voo.
+  const luzSaida = new T.Sprite(guardar(new T.SpriteMaterial({
+    map: brilho, color: 0xffead8, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0,
+  })));
+  luzSaida.renderOrder = 10;
+  luzSaida.visible = false;
+  cena.add(luzSaida);
+  const LUZ_SAIDA = new T.Vector3(7, 62, -250); // a partir da última parada
+  const SAIDA_M = 44; // quanto a câmera avança na saída
+  const SAIDA_SOBE = 8; // e quanto sobe (fica abaixo do teto de nuvens)
+  // A velocidade da saída (0 a 1): nasce em zero e entra na luz ainda embalada.
+  const velSaida = (e) => Math.min(1, Math.sin(Math.PI * e) * 0.7 + e * 0.6);
+
+  /** A saída, em `e` de 0 a 1, a partir da pose da última parada (já em `base`). */
+  function sair(e) {
+    v2.copy(base.position).add(LUZ_SAIDA);
+    v1.set(0, 0, -1).applyQuaternion(base.quaternion);
+    base.position.addScaledVector(v1, SAIDA_M * e * e * (1.7 - 0.7 * e));
+    base.position.y += SAIDA_SOBE * suave(e);
+    // O nariz sobe até a luz, com uma inclinação leve que se desfaz.
+    m4.lookAt(base.position, v2, CIMA);
+    base.quaternion.slerp(qe.setFromRotationMatrix(m4), suave(e / 0.85) * 0.92);
+    base.quaternion.multiply(qz.setFromAxisAngle(Z, Math.sin(TAU * e) * (1 - e) * 0.05));
+    luzSaida.position.copy(v2);
+    luzSaida.material.opacity = suave(e / 0.3);
+    luzSaida.scale.setScalar(26 + 620 * e * e * e);
+  }
+
   /* ---- os quadros ------------------------------------------------------------------ */
 
   const geoPlano = guardar(new T.PlaneGeometry(1, 1));
@@ -1133,7 +1163,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
 
   /* ---- um quadro do voo ------------------------------------------------------------------ */
 
-  function passo(s, t, deriva = 1, rota = null) {
+  function passo(s, t, deriva = 1, rota = null, sai = 0) {
     if (morto) return estado;
     const hora = horaDe(clamp(s / S));
     const n = acertarHora(hora);
@@ -1141,12 +1171,14 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     estado.hora = hora;
     estado.s = s;
     const k = s < sDiv ? clamp((s - (sDiv - 1.4)) / 1.4) : 1 + clamp((s - sDiv) / 1.4);
-    const vel = rota ? rota.vel : 0;
+    const vel = rota ? rota.vel : sai > 0 ? velSaida(sai) : 0;
     const dt = clamp(t - tAntes, 0.001, 0.1);
     tAntes = t;
 
     pose(s, base.position, base.quaternion);
     if (rota?.estilo) manobrar(rota, k);
+    if (sai > 0) sair(sai);
+    if (luzSaida.visible !== sai > 0) luzSaida.visible = sai > 0;
     // O campo de visão respira com a velocidade.
     const fov = FOV + 6.5 * vel;
     if (Math.abs(fov - fovPosto) > 0.02) {
