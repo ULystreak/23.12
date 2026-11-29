@@ -40,9 +40,17 @@ const PRAZO_IMAGENS = 7000;
 const PESO = { abre: 1, texto: 1, no: 0.7, quadro: 1.2, par: 1.4, fim: 0.8 };
 // O véu atrás dos textos, pela hora do céu: dia, crepúsculo, noite.
 const VEUS = [[0, [18, 44, 98]], [0.42, [44, 36, 96]], [0.6, [46, 26, 84]], [0.85, [8, 12, 34]], [1, [8, 12, 34]]];
-// A viagem entre duas paradas, em segundos, pela distância (em paradas do voo).
-const VIAGEM_MIN = 1.8;
-const VIAGEM_MAX = 2.6;
+// A viagem entre duas paradas vizinhas é uma manobra (yourname/voo.js), cada trecho
+// com a sua: aqui, quanto dura cada uma (s) num trecho de uma parada de céu; trechos
+// mais compridos duram um pouco mais, sempre entre VIAGEM_MIN e VIAGEM_MAX.
+const MANOBRAS = { decolar: 5, curva: 4.6, no: 5.6, mergulho: 5.4, lado: 5, rasante: 4.8, cometa: 5.4, subida: 4.6, pousar: 5.6 };
+// As dos trechos sem nada de especial, em rodízio (e espelhadas a cada trecho).
+const LIVRES = ['curva', 'lado', 'rasante', 'subida'];
+const VIAGEM_MIN = 4;
+const VIAGEM_MAX = 6.5;
+// Uma viagem que não é de um pouso ao vizinho (interrompida, de longe) vai direto.
+const DIRETA_MIN = 2.6;
+const DIRETA_MAX = 5;
 // Um pulo pedido de fora (ir ao fim, voltar ao começo) não vira uma viagem
 // inteira: a câmera aparece a este tanto do destino e pousa.
 const PULO_DIST = 0.6;
@@ -62,6 +70,10 @@ const BOTAO_MAX_MS = 1600;
 // A troca de parada sem voo: a que sai esmaece, a que entra aparece (ms).
 const SAIR_MS = 220;
 const ENTRAR_MS = 300;
+// Com movimento livre (só sem WebGL) a troca é mais larga: a parada sai subindo,
+// o céu desliza e a outra chega (css/yourname.css).
+const SAIR_LIVRE_MS = 460;
+const ENTRAR_LIVRE_MS = 760;
 
 const SETA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>';
 const SETA_VOLTA = '<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>';
@@ -70,6 +82,10 @@ const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const meio = (v) => String(Math.round(v * 2) / 2);
 // Sai devagar, cruza e pousa devagar (velocidade e aceleração nulas nas duas pontas).
 const embalo = (u) => u * u * u * (u * (u * 6 - 15) + 10);
+// O curso da viagem no tempo: arranca suave, embala antes do meio e pousa num
+// planeio comprido (o embalo adiantado; a velocidade ainda nasce e morre em zero).
+const curso = (u) => embalo(clamp(u) ** 0.8);
+const CURSO_PICO = 1.9; // a maior velocidade do curso, em percursos por duração
 
 // O que revelarPalavras montou fica só para os olhos; o leitor de tela lê a frase inteira.
 function paraLeitor(p, frase) {
@@ -317,6 +333,31 @@ export const capitulo = {
       }
       p.s = melhor;
     }
+    // Os trechos: de cada pouso ao seguinte, a manobra que a câmera faz. Passar pelo nó,
+    // atravessar o mar de nuvens, ver o cometa se dividir e chegar ao botão têm a sua;
+    // os outros se revezam. A volta refaz o mesmo desenho, ao contrário.
+    const trechos = [];
+    if (voo) {
+      let livre = 0;
+      for (let i = 0; i < ULTIMO; i++) {
+        const de = pousos[i];
+        const para = pousos[i + 1];
+        let estilo;
+        let nublado = false;
+        for (let s = de.s; s <= para.s; s += 0.05) nublado = nublado || voo.nevoaEm(s) > 0.5;
+        if (paradaNo && paradaNo.a >= de.a && paradaNo.a < para.a) estilo = 'no';
+        else if (i === 0) estilo = 'decolar';
+        else if (para.tipo === 'fim') estilo = 'pousar';
+        else if (para.tipo === 'par') estilo = 'cometa';
+        else if (nublado) estilo = 'mergulho';
+        else estilo = LIVRES[livre++ % LIVRES.length];
+        const dist = para.s - de.s;
+        trechos.push({
+          estilo, sA: de.s, sB: para.s, sinal: i % 2 ? -1 : 1,
+          dur: clamp(MANOBRAS[estilo] + (dist - 1) * 1.3, VIAGEM_MIN, VIAGEM_MAX),
+        });
+      }
+    }
     // O véu atrás do texto (e o vidro dos botões) tem a cor funda do céu na hora
     // daquele pouso. É posto uma vez, aqui: durante a viagem nada repinta o véu.
     pousos.forEach((p, i) => {
@@ -538,6 +579,8 @@ export const capitulo = {
     // Sem voo não há viagem: a parada que sai esmaece, o céu muda e a outra aparece.
     function trocarCena(imediato) {
       clearTimeout(timerTroca);
+      // As que ficaram para trás saem por cima; as que vêm, esperam embaixo.
+      pousos.forEach((p, i) => p.cena.classList.toggle('yn-passou', i < passo));
       cenaAtual?.classList.remove('yn-atual');
       cenaAtual = null;
       if (imediato) {
@@ -550,8 +593,8 @@ export const capitulo = {
       marcar();
       timerTroca = setTimeout(() => {
         acenderCena();
-        timerTroca = setTimeout(pousar, ENTRAR_MS);
-      }, SAIR_MS);
+        timerTroca = setTimeout(pousar, reduzido ? ENTRAR_MS : ENTRAR_LIVRE_MS);
+      }, reduzido ? SAIR_MS : SAIR_LIVRE_MS);
     }
 
     /** Leva à parada `destino`. `imediato`: sem viagem. `curto`: de longe, aparece perto e pousa. */
@@ -559,6 +602,7 @@ export const capitulo = {
       if (!vivo || fechando) return;
       const i = clamp(Math.round(Number(destino) || 0), 0, ULTIMO);
       if (i === passo && !viagem) return;
+      const antes = passo;
       recolher();
       passo = i;
       if (!voo) {
@@ -572,9 +616,21 @@ export const capitulo = {
         pousar();
         return;
       }
-      viagem = curto && dist > PULO_DIST
-        ? { de: para - Math.sign(para - sCam) * PULO_DIST, para, t: 0, dur: PULO_DUR }
-        : { de: sCam, para, t: 0, dur: clamp(VIAGEM_MIN + (dist - 0.8) * 0.8, VIAGEM_MIN, VIAGEM_MAX) };
+      // De um pouso ao vizinho, a manobra do trecho (na volta, ao contrário).
+      const tr = Math.abs(i - antes) === 1 && Math.abs(sCam - pousos[antes].s) < 0.002 ? trechos[Math.min(i, antes)] : null;
+      if (curto && dist > PULO_DIST) {
+        viagem = { de: para - Math.sign(para - sCam) * PULO_DIST, para, t: 0, dur: PULO_DUR };
+      } else if (tr) {
+        viagem = { de: sCam, para, t: 0, dur: tr.dur };
+      } else {
+        viagem = { de: sCam, para, t: 0, dur: clamp(DIRETA_MIN + dist * 1.2, DIRETA_MIN, DIRETA_MAX) };
+      }
+      // O que o voo lê a cada quadro: onde ela está no trecho (q), o sentido e a velocidade.
+      viagem.rota = {
+        estilo: tr && !(curto && dist > PULO_DIST) ? tr.estilo : null,
+        sA: tr ? tr.sA : Math.min(viagem.de, para), sB: tr ? tr.sB : Math.max(viagem.de, para),
+        sinal: tr ? tr.sinal : 1, lado: para < viagem.de ? -1 : 1, q: 0, u: 0, vel: 0,
+      };
       marcar();
     }
 
@@ -608,7 +664,10 @@ export const capitulo = {
       const k = clamp(anc.d / P.dist, item.kMin, 1);
       const y = item.fim ? clamp(P.y, H * 0.3, H - 28) : P.y;
       const prende = item.fim ? '-50%, -100%' : item.topo ? '-50%, 0' : '-50%, -50%';
-      const posto = `translate3d(${meio(P.x)}px, ${meio(y)}px, 0) translate(${prende}) scale(${k.toFixed(3)})`;
+      // Em viagem a câmera deita nas curvas, e a peça gira na tela com o céu.
+      const giro = viagem ? voo.giro(anc) : 0;
+      const gira = Math.abs(giro) > 0.002 ? ` rotate(${(-giro).toFixed(3)}rad)` : '';
+      const posto = `translate3d(${meio(P.x)}px, ${meio(y)}px, 0) translate(${prende})${gira} scale(${k.toFixed(3)})`;
       if (posto !== item.posto) {
         item.posto = posto;
         item.el.style.transform = posto;
@@ -639,18 +698,25 @@ export const capitulo = {
       ultimoT = agora;
       relogio += dt;
 
+      let rota = null;
       if (viagem) {
         viagem.t += dt * rapido;
         if (viagem.t >= viagem.dur) {
           sCam = viagem.para;
           pousar();
         } else {
-          sCam = lerp(viagem.de, viagem.para, embalo(viagem.t / viagem.dur));
+          const u = viagem.t / viagem.dur;
+          const e = curso(u);
+          sCam = lerp(viagem.de, viagem.para, e);
+          rota = viagem.rota;
+          rota.u = u;
+          rota.q = rota.lado > 0 ? e : 1 - e;
+          rota.vel = Math.min(1, (curso(u + 0.01) - curso(u - 0.01)) / (0.02 * CURSO_PICO));
         }
       }
 
       // Perto do botão a deriva assenta: o cordão acaba exatamente onde ele está.
-      const e = voo.passo(sCam, relogio, 1 - suave((sCam - (sFim - 0.7)) / 0.6));
+      const e = voo.passo(sCam, relogio, 1 - suave((sCam - (sFim - 0.7)) / 0.6), rota);
 
       if (sCam !== sPosto) {
         sPosto = sCam;

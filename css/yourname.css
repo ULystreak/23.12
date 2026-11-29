@@ -310,6 +310,13 @@ html.reduzido .yn-voltar { transition: opacity 0.2s linear; }
    esperam apagadas, sem camada nem desfoque para compor. */
 .yn-anc.yn-perto { will-change: transform, opacity; }
 .yn-3d .yn-anc:not(.yn-perto) .yn-veu { filter: none; }
+/* No voo o véu de um verso só aparece com as palavras, ao pousar: a viagem é
+   longa, e uma mancha vazia chegando na frente estragaria o céu. */
+.yn-3d .yn-verso .yn-veu {
+  opacity: 0;
+  transition: opacity 0.7s ease-out;
+}
+.yn-3d .yn-verso.viu .yn-veu { opacity: 1; }
 .yn-anc.yn-ativo { pointer-events: auto; }
 .yn-3d .yn-titulos,
 .yn-3d .yn-verso { width: min(84%, 34rem); }
@@ -379,6 +386,23 @@ html.reduzido .yn-voltar { transition: opacity 0.2s linear; }
 }
 /* Na troca de parada o céu escurece um instante e volta já na hora seguinte. */
 .yn-trocando .yn-ceu2d { opacity: 0.3; }
+/* Com movimento livre a troca é uma pequena viagem: o céu desliza até a hora
+   seguinte (sem escurecer tanto), a parada que sai sobe e some e a que entra
+   chega de baixo; na volta, ao contrário. Só transform e opacity. */
+html:not(.reduzido) .yn-ceu2d {
+  transition: opacity 0.45s linear, transform 1.5s cubic-bezier(0.5, 0, 0.15, 1);
+}
+html:not(.reduzido) .yn-estrelas2d { transition: opacity 1.2s linear; }
+html:not(.reduzido) .yn-trocando .yn-ceu2d { opacity: 0.72; }
+html:not(.reduzido) .yn-plano .yn-cena {
+  transform: translate3d(0, 34px, 0) scale(0.965);
+  transition: opacity 0.42s ease-in, transform 0.46s cubic-bezier(0.5, 0, 0.9, 0.5), visibility 0s linear 0.46s;
+}
+html:not(.reduzido) .yn-plano .yn-cena.yn-passou { transform: translate3d(0, -34px, 0) scale(0.965); }
+html:not(.reduzido) .yn-plano .yn-cena.yn-atual {
+  transform: none;
+  transition: opacity 0.7s ease-out, transform 1s cubic-bezier(0.16, 0.84, 0.3, 1);
+}
 /* Cada parada fica no meio do espaço livre acima dos botões; só a atual aparece. */
 .yn-plano .yn-palco {
   --yn-rodape: calc(var(--seguro-base) + 96px);

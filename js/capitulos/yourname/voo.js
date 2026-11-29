@@ -9,6 +9,13 @@
    parada. Quem diz o `s` de cada quadro é o capítulo (yourname.js), que leva
    a câmera no tempo, de um pouso ao seguinte; aqui nada sabe de toque.
 
+   Entre dois pousos a câmera não segue só o trilho: passo() recebe a rota da
+   viagem ({ estilo, q, sA, sB, lado, sinal, vel, u }) e soma ao trilho uma
+   manobra (desvio de lado e de altura, olhar, inclinação nas curvas, respiro
+   do campo de visão). Toda manobra é função de `q` (0 no pouso de trás, 1 no
+   da frente), vale zero nas duas pontas e por isso a volta refaz o mesmo
+   caminho. Pousada, a câmera está exatamente no trilho, como antes.
+
    Uma âncora é um ponto do espaço para um texto ou um quadro: fica parada no
    mundo até a câmera chegar à distância de leitura (sh), segue com ela até so
    e então sobe e some. O HTML é posto na tela por projetar().
@@ -51,6 +58,15 @@ const NUMEROS = {
 const TEMPO = [[0, 0], [0.3, 0], [0.47, 0.42], [0.63, 0.6], [0.8, 0.85], [1, 1]];
 
 const saida = (t) => 1 - (1 - clamp(t)) ** 3;
+const TAU = Math.PI * 2;
+// Sobe de 0 a 1 com velocidade e aceleração nulas nas pontas: nada do que é
+// feito com ela dá tranco ao sair do pouso nem ao chegar.
+const e5 = (x) => {
+  const u = clamp(x);
+  return u * u * u * (u * (u * 6 - 15) + 10);
+};
+// Um morro liso: 1 em `c`, 0 a `w` de distância.
+const morro = (q, c, w) => e5(1 - Math.abs(q - c) / w);
 
 function horaDe(f) {
   for (let i = 1; i < TEMPO.length; i++) {
@@ -252,6 +268,17 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   const xCam = (s) => 0.6 * Math.sin(s * 0.8);
   // Quanto a câmera está dentro do mar de nuvens em `s` (0 fora, 1 no meio dele).
   const nevoaEm = (s) => Math.exp(-(((alt(s) - (MAR_A + MAR_B) / 2) / 3.4) ** 2));
+  // Por onde o cordão passa em `z` (sem o nó e sem o trecho final, que se endireita).
+  const ampFio = () => clamp(aspecto * 1.5, 0.75, 2.2);
+  function fioEm(z, out) {
+    const s = -z / D;
+    return out.set(
+      xCam(s) + ampFio() * (Math.sin(z * 0.052) + 0.36 * Math.sin(z * 0.131 + 1)),
+      alt(s) - 1.95 + 0.22 * Math.sin(z * 0.083),
+      z,
+    );
+  }
+  const no = { tem: false, x: 0, y: 0, z: 0 }; // o meio da volta do nó
   const m4 = new T.Matrix4();
   const alvo = new T.Vector3();
   const CIMA = new T.Vector3(0, 1, 0);
@@ -262,6 +289,12 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   const v1 = new T.Vector3();
   const v2 = new T.Vector3();
   const qz = new T.Quaternion();
+  const qe = new T.Quaternion();
+  const qInv = new T.Quaternion();
+  const giroE = new T.Euler(0, 0, 0, 'YXZ');
+  const pf = new T.Vector3();
+  const alvo2 = new T.Vector3();
+  const camAntes = new T.Vector3();
 
   function pose(s, pos, quat) {
     const y = alt(s);
@@ -481,6 +514,37 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     return { x, y, z: lerp(zCruza - 20, zFim - 300, rnd()), tam: 0.07 + rnd() ** 2 * 0.13, cor: corEstrela() };
   }), { aten: true, ordem: 2 });
 
+  // O rastro das estrelas de perto: cada uma vira um risco curto, do tamanho da
+  // velocidade da câmera (duas pontas por estrela; a de trás é esticada no shader).
+  const rastro = (() => {
+    const de = perto.geometry.attributes;
+    const n = de.position.count;
+    const pos = new Float32Array(n * 6);
+    const cores = new Float32Array(n * 6);
+    const pontaR = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 2; j++) {
+        pos.set(de.position.array.subarray(i * 3, i * 3 + 3), (i * 2 + j) * 3);
+        cores.set(de.aCor.array.subarray(i * 3, i * 3 + 3), (i * 2 + j) * 3);
+        pontaR[i * 2 + j] = j;
+      }
+    }
+    const geo = guardar(new T.BufferGeometry());
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('aCor', new T.BufferAttribute(cores, 3));
+    geo.setAttribute('aPonta', new T.BufferAttribute(pontaR, 1));
+    const obj = new T.LineSegments(geo, guardar(new T.ShaderMaterial({
+      uniforms: { uRastro: { value: new T.Vector3() }, uOpac: { value: 0 } },
+      vertexShader: G.RASTRO_V, fragmentShader: G.RASTRO_F,
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    })));
+    obj.frustumCulled = false;
+    obj.renderOrder = 2;
+    obj.visible = false;
+    cena.add(obj);
+    return obj;
+  })();
+
   // A cidadezinha na margem de lá: luzes quentes, e o seu reflexo espelhado no lago.
   const zCidade = zFim - 205;
   const casas = Array.from({ length: 190 }, () => {
@@ -557,6 +621,8 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   // O ponto onde o cordão acaba: é ali que o botão de guardar fica.
   const fimAnc = ancorar({ a: sFim - 0.5, b: sFim + 0.3, fy: -0.17, d: 6.5, sh: sFim, so: sFim + 9 });
   let cordao = null;
+  // O cordão reage à viagem: o halo acende e pulsos de luz correm por ele.
+  const fioLuz = { uBrilho: { value: 1 }, uPulso: { value: 0 }, uFase: { value: 0 } };
 
   function construirCordao() {
     if (cordao) {
@@ -564,18 +630,21 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
       cordao.halo.geometry.dispose();
       cena.remove(cordao.tubo, cordao.halo);
     }
-    const amp = clamp(aspecto * 1.5, 0.75, 2.2);
+    const amp = ampFio();
     const fim = fimAnc.casa;
+    no.tem = false;
     const pts = [];
     const zNo = sNo === null ? null : -sNo * D - DV * 0.6;
     const andar = 3.5;
     for (let z = 9; z > fim.z + 0.5; z -= andar) {
-      const s = -z / D;
-      const x = xCam(s) + amp * (Math.sin(z * 0.052) + 0.36 * Math.sin(z * 0.131 + 1));
-      const y = alt(s) - 1.95 + 0.22 * Math.sin(z * 0.083);
+      const { x, y } = fioEm(z, pf);
       // O nó: uma volta inteira, de frente para quem vem.
       if (zNo !== null && z <= zNo + andar && z > zNo) {
-        const r = clamp(amp * 0.7, 0.6, 1.1);
+        const r = clamp(amp * 0.7, 0.85, 1.1); // larga o bastante para a câmera passar por dentro
+        no.tem = true;
+        no.x = x;
+        no.y = y + r;
+        no.z = z - andar * 0.4;
         for (let i = 1; i <= 9; i++) {
           const a = (i / 10) * Math.PI * 2;
           pts.push(new T.Vector3(x + Math.sin(a) * r, y + (1 - Math.cos(a)) * r, z - (i / 10) * andar * 0.8));
@@ -594,11 +663,12 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     const mat = cordao?.tubo.material ?? guardar(new T.ShaderMaterial({
       uniforms: {
         uTranca: { value: tranca }, uRep: { value: 1 }, uCorte: { value: 2 }, uPonta: { value: 0 }, uComp: { value: 1 }, uOpac: { value: 1 },
+        uPulso: fioLuz.uPulso, uFase: fioLuz.uFase,
       },
       vertexShader: G.CORDAO_V, fragmentShader: G.CORDAO_F,
     }));
     const matHalo = cordao?.halo.material ?? guardar(new T.ShaderMaterial({
-      uniforms: { uPonta: mat.uniforms.uPonta, uComp: mat.uniforms.uComp },
+      uniforms: { uPonta: mat.uniforms.uPonta, uComp: mat.uniforms.uComp, ...fioLuz },
       vertexShader: G.CORDAO_V, fragmentShader: G.HALO_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     }));
     mat.uniforms.uRep.value = comp / 0.4;
@@ -680,6 +750,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     const mat = guardar(new T.ShaderMaterial({
       uniforms: {
         uTranca: { value: tranca }, uRep: { value: 4 }, uCorte: { value: 0 }, uPonta: { value: 2 }, uComp: { value: 1 }, uOpac: { value: 1 },
+        uPulso: { value: 0 }, uFase: { value: 0 },
       },
       vertexShader: G.CORDAO_V, fragmentShader: G.CORDAO_F, transparent: true, depthWrite: false,
     }));
@@ -824,11 +895,13 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     };
     return {
       grupo,
-      definir(k, luz) {
+      /** Para onde olhar para ver a cabeça do cometa (a partir da câmera). */
+      direcao: (k, out) => onde(k, A, out),
+      definir(k, luz, vel = 0) {
         const opac = suave(k / 0.14) * (1 - suave((k - 1.72) / 0.28)) * luz;
         const clarao = Math.exp(-(((k - 1) / 0.07) ** 2));
-        A.mat.uniforms.uComp.value = 74;
-        B.mat.uniforms.uComp.value = 30 + 34 * clamp(k - 1);
+        A.mat.uniforms.uComp.value = 74 * (1 + 0.3 * vel);
+        B.mat.uniforms.uComp.value = (30 + 34 * clamp(k - 1)) * (1 + 0.3 * vel);
         por(A, k, opac, clarao);
         por(B, k, k > 1 ? opac * suave((k - 1) / 0.08) : 0, clarao);
       },
@@ -897,18 +970,194 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     adiantando = true;
   }
 
+  /* ---- as manobras ------------------------------------------------------------------------ */
+
+  // O desvio da câmera em relação ao trilho, em `q` da rota: sai em dv. Cada
+  // estilo é um desenho no ar; todos valem zero (com derivadas nulas) em q = 0 e 1.
+  const dv = { x: 0, y: 0, a: 0, b: 0, c: 0 };
+  function desvio(v, q0) {
+    const q = clamp(q0);
+    const s = lerp(v.sA, v.sB, q);
+    // Em tela estreita as curvas abrem menos: o destino não sai de vista.
+    const m = v.sinal * clamp(aspecto * 1.6, 0.72, 1.3);
+    const meio = morro(q, 0.5, 0.5);
+    let x = 0;
+    let y = 0;
+    dv.a = 0;
+    dv.b = 0;
+    dv.c = 0;
+    switch (v.estilo) {
+      case 'decolar': // sobe alto sobre o mar de nuvens, num S, e desce planando
+        x = m * 3.6 * meio * Math.sin(q * TAU);
+        y = 6 * morro(q, 0.48, 0.48);
+        break;
+      case 'curva': // um arco largo para um lado, deitada na curva
+        x = m * 6 * meio;
+        y = 1.4 * meio * Math.sin(q * TAU);
+        break;
+      case 'mergulho': // puxa para cima, vira de lado e mergulha
+        x = m * 4.4 * meio;
+        y = 3.2 * morro(q, 0.2, 0.2) - 2.4 * morro(q, 0.62, 0.3);
+        break;
+      case 'rasante': { // desce rente às nuvens (de dia) ou ao lago (por baixo delas)
+        const a = alt(s);
+        y = (-4.3 * (1 - suave((-a - 1) / 4)) - 8 * suave((-a - 13) / 5)) * meio;
+        x = m * 2.6 * meio * Math.sin(q * TAU);
+        break;
+      }
+      case 'subida': // sobe para as estrelas e volta
+        x = m * 3.4 * morro(q, 0.55, 0.45);
+        y = 6.5 * morro(q, 0.45, 0.45);
+        break;
+      case 'cometa': // um S devagar, de olho no cometa
+        x = m * 3.8 * meio * Math.sin(q * TAU);
+        y = 2.6 * morro(q, 0.45, 0.45);
+        break;
+      case 'pousar': // um último arco alto e o planeio até o botão
+        x = m * 3.2 * morro(q, 0.4, 0.4);
+        y = 3.6 * morro(q, 0.3, 0.3);
+        break;
+      case 'lado': { // desce para junto do cordão e voa ao lado dele
+        const w = e5(q / 0.3) * e5((1 - q) / 0.3);
+        const f = v.sinal * (0.5 + 1.3 * w);
+        fioEm(-s * D, pf);
+        x = w * (pf.x - xCam(s) + 1.05 * Math.sin(f));
+        y = w * (pf.y - alt(s) + 1.05 * Math.cos(f));
+        dv.a = w;
+        break;
+      }
+      case 'no': { // uma volta inteira em torno do cordão e, no fim dela, por dentro do nó
+        if (!no.tem) break;
+        const qk = clamp((-no.z / D - v.sA) / (v.sB - v.sA), 0.4, 0.9);
+        const t = e5((q - (qk - 0.16)) / 0.14);
+        const wo = e5(q / 0.25) * (1 - t);
+        const wk = t * (1 - e5((q - (qk + 0.04)) / clamp(0.93 - qk, 0.06, 0.2)));
+        const f = v.sinal * TAU * e5((q - 0.1) / (qk - 0.14));
+        fioEm(-s * D, pf);
+        x = wo * (pf.x - xCam(s) + 2.1 * Math.sin(f)) + wk * (no.x - xCam(s));
+        y = wo * (pf.y - alt(s) + 2.1 * Math.cos(f)) + wk * (no.y - alt(s));
+        dv.a = wo;
+        dv.b = wk;
+        dv.c = t;
+        break;
+      }
+      default:
+    }
+    dv.x = x;
+    dv.y = y;
+  }
+
+  let fovPosto = FOV;
+  let tAntes = 0;
+
+  // Soma a manobra ao trilho (em `base`): posição, olhar, inclinação. Devolve o campo de visão.
+  function manobrar(v, k) {
+    const q = v.q;
+    const L = (v.sB - v.sA) * D;
+    const e = 0.02;
+    // O olhar vai na frente: lê a inclinação do caminho um pouco adiante, no sentido da viagem.
+    const qa = q + v.lado * 0.07 * suave((v.lado > 0 ? q : 1 - q) / 0.2);
+    desvio(v, qa + e);
+    const xa1 = dv.x;
+    const ya1 = dv.y;
+    desvio(v, qa - e);
+    const inclX = (xa1 - dv.x) / (2 * e * L);
+    const inclY = (ya1 - dv.y) / (2 * e * L);
+    desvio(v, q + e);
+    const x1 = dv.x;
+    desvio(v, q - e);
+    const x0 = dv.x;
+    desvio(v, q);
+    const curv = (x1 - 2 * dv.x + x0) / (e * e * L * L);
+    base.position.x += dv.x;
+    base.position.y += dv.y;
+    const z = base.position.z;
+
+    let olha = 0;
+    let sobe = 0;
+    switch (v.estilo) {
+      case 'no':
+        // Primeiro o cordão que corre à frente; depois o nó, até passar por dentro dele.
+        fioEm(z - 9, alvo2);
+        alvo2.lerp(pf.set(no.x, no.y, Math.min(no.z, z - 6)), dv.c);
+        olha = 0.6 * dv.a + 0.9 * dv.b;
+        break;
+      case 'lado':
+        fioEm(z - 10, alvo2);
+        olha = 0.7 * dv.a;
+        break;
+      case 'pousar':
+        fioEm(z - 12, alvo2);
+        alvo2.y += 1;
+        olha = 0.45 * morro(q, 0.5, 0.4);
+        break;
+      case 'cometa':
+        cometa.direcao(k, alvo2).add(base.position);
+        olha = 0.5 * morro(q, 0.47, 0.4);
+        break;
+      case 'decolar': // um olhar para o sol
+        alvo2.copy(U.uSol.value).multiplyScalar(100).add(base.position);
+        olha = 0.3 * morro(q, 0.4, 0.35);
+        break;
+      case 'subida':
+        sobe = 0.17 * morro(q, 0.4, 0.38);
+        break;
+      case 'mergulho':
+        sobe = -0.1 * morro(q, 0.6, 0.3);
+        break;
+      default:
+    }
+    if (olha > 0.002) {
+      m4.lookAt(base.position, alvo2, CIMA);
+      base.quaternion.slerp(qe.setFromRotationMatrix(m4), olha);
+    }
+    const livre = 1 - olha;
+    let cabeceio = Math.atan(inclY) * 0.36 * livre + sobe;
+    // O pouso assenta: um balanço curto que morre ao chegar.
+    if (v.u > 0.8) {
+      const w = (v.u - 0.8) / 0.2;
+      const a = Math.sin(w * TAU * 1.25) * (1 - w) * (1 - w) * suave(w / 0.25);
+      cabeceio += 0.014 * a;
+      base.position.y += 0.1 * a;
+    }
+    // Deita na curva, para o lado para onde o caminho dobra.
+    giroE.set(cabeceio, -Math.atan(inclX) * 0.42 * livre, -0.5 * Math.tanh(curv * 4));
+    base.quaternion.multiply(qe.setFromEuler(giroE));
+  }
+
+  /** Quanto a peça de uma âncora está girada na tela (rad, anti-horário): a câmera deita nas curvas. */
+  function giro(anc) {
+    v0.copy(X).applyQuaternion(anc.quat).applyQuaternion(qInv);
+    return Math.atan2(v0.y, v0.x);
+  }
+
   /* ---- um quadro do voo ------------------------------------------------------------------ */
 
-  function passo(s, t, deriva = 1) {
+  function passo(s, t, deriva = 1, rota = null) {
     if (morto) return estado;
     const hora = horaDe(clamp(s / S));
     const n = acertarHora(hora);
     U.uTempo.value = t;
     estado.hora = hora;
     estado.s = s;
+    const k = s < sDiv ? clamp((s - (sDiv - 1.4)) / 1.4) : 1 + clamp((s - sDiv) / 1.4);
+    const vel = rota ? rota.vel : 0;
+    const dt = clamp(t - tAntes, 0.001, 0.1);
+    tAntes = t;
 
     pose(s, base.position, base.quaternion);
+    if (rota?.estilo) manobrar(rota, k);
+    // O campo de visão respira com a velocidade.
+    const fov = FOV + 6.5 * vel;
+    if (Math.abs(fov - fovPosto) > 0.02) {
+      fovPosto = fov;
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+      base.fov = fov;
+      base.updateProjectionMatrix();
+    }
     base.updateMatrixWorld();
+    qInv.copy(base.quaternion).invert();
     cam.position.copy(base.position);
     cam.quaternion.copy(base.quaternion);
     if (deriva > 0) {
@@ -927,6 +1176,18 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     longe.visible = U.uEstrelas.value > 0.01;
     perto.material.uniforms.uOpac.value = U.uEstrelas.value;
     perto.visible = longe.visible;
+    // Em viagem, as estrelas de perto riscam o céu.
+    let risco = 0;
+    if (longe.visible && vel > 0.02) {
+      v0.copy(cam.position).sub(camAntes).multiplyScalar(0.085 / dt);
+      const comp = v0.length();
+      if (comp > 3) v0.multiplyScalar(3 / comp);
+      rastro.material.uniforms.uRastro.value.copy(v0);
+      risco = U.uEstrelas.value * clamp(comp / 0.6) * 0.75;
+      rastro.material.uniforms.uOpac.value = risco;
+    }
+    rastro.visible = risco > 0.02;
+    camAntes.copy(cam.position);
 
     // O mar de nuvens: maciço por cima; por baixo vira um teto que vai se abrindo.
     const meio = (MAR_A + MAR_B) / 2;
@@ -964,16 +1225,22 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
 
     // A ponta de luz corre pelo cordão um pouco à frente dela.
     if (cordao) {
-      const u = clamp((cordao.z0 - (cz - 7.5)) / (cordao.z0 - cordao.z1));
+      // Em viagem a ponta corre mais à frente e cresce, o halo acende e pulsos de luz
+      // descem o cordão; ao passar pelo nó, ele todo brilha.
+      const noLuz = no.tem ? Math.exp(-(((cz - no.z) / 4.5) ** 2)) * Math.min(1, vel * 3) : 0;
+      const u = clamp((cordao.z0 - (cz - 7.5 - 4 * vel)) / (cordao.z0 - cordao.z1));
       cordao.tubo.material.uniforms.uPonta.value = u;
       cordao.curva.getPointAt(u, ponta.position);
       ponta.material.opacity = 0.75 + 0.2 * Math.sin(t * 1.3);
+      ponta.scale.setScalar(0.6 + 0.7 * vel + 1.2 * noLuz);
+      fioLuz.uBrilho.value = 1 + 1.2 * vel + 2.5 * noLuz;
+      fioLuz.uPulso.value = Math.min(1, vel + noLuz);
+      fioLuz.uFase.value = (fioLuz.uFase.value + dt * (2 + 9 * vel)) % (TAU * 64);
     }
 
-    const k = s < sDiv ? clamp((s - (sDiv - 1.4)) / 1.4) : 1 + clamp((s - sDiv) / 1.4);
     estado.k = k;
     cometa.grupo.position.copy(cam.position);
-    cometa.definir(k, suave((hora - 0.28) / 0.14));
+    cometa.definir(k, suave((hora - 0.28) / 0.14), vel);
 
     if (adiantando && aEnviar.length && --quadrosAteEnviar <= 0) {
       quadrosAteEnviar = 10;
@@ -998,5 +1265,5 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   /** A hora do céu (0 dia a 1 noite funda) com a câmera em `s`. */
   const horaEm = (s) => horaDe(clamp(s / S));
 
-  return { tela, estado, ancorar, fimAnc, figura, par, projetar, nevoaEm, horaEm, redimensionar, baixar, aquecer, adiantar, passo, destruir };
+  return { tela, estado, ancorar, fimAnc, figura, par, projetar, giro, nevoaEm, horaEm, redimensionar, baixar, aquecer, adiantar, passo, destruir };
 }

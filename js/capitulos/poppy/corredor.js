@@ -2,7 +2,7 @@
    POPPY · corredor: a fábrica de brinquedos em 3D, vista em primeira pessoa
    ============================================================================
    criarCorredor({ THREE, recipiente, amb, n, desvios, olhares, cenas, aoFaiscar, aoPerder })
-     → { el, medir(), acender(), quadro(dt, u, t), projetar(x, y, z, saida),
+     → { el, medir(), acender(), quadro(dt, u, t, tomada), projetar(x, y, z, saida),
          ancoraFim, destruir() }  ou  null, se o WebGL não subir.
    n: quantas paradas tem o corredor (uma a cada D metros); u: a parada em que
    a câmera está (0 … n-1, fracionário; quem leva u é o poppy.js, no tempo,
@@ -10,6 +10,10 @@
    respiração: parada a câmera, a projeção das paradas não muda.
    desvios[i]: para que lado a câmera pende na parada i (m); olhares[i]: para
    onde ela vira o rosto (rad).
+   tomada (opcional): o que a câmera faz além de andar, somado à pose de repouso:
+   { x, y, avanco (m), guinada, arfagem, rolo (rad), fov (graus), anda (0 … 1, a
+   velocidade: passo, vento, poeira), vhs (0 … 1, tracking da fita), sentido (±1),
+   luz (0 … 1, o clarão da porta) }. Tudo em 0: a pose de repouso de sempre.
    cenas = { maos, fita, esteira }: o índice da parada de cada cena (ou -1).
    Um renderer só deste capítulo, sem sombras e sem pós-processamento: três
    luzes pontuais que acompanham as lâmpadas mais próximas, o resto é textura.
@@ -433,9 +437,51 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
   poeira.frustumCulled = false;
   cena.add(poeira);
 
+  /* ---- o tracking da fita: duas faixas de chuvisco por cima do quadro --------------- */
+  // Uma faixa que corre a tela (para baixo no FF, para cima no REW) e a do rodapé,
+  // onde a cabeça do videocassete troca. Só são desenhadas durante a viagem.
+  const geoVhs = new THREE.BufferGeometry();
+  geoVhs.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0,
+    -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1,
+  ]), 3));
+  geoVhs.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  const matVhs = new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 }, uY: { value: 0 }, uForca: { value: 0 } },
+    vertexShader: `
+      uniform float uY;
+      varying float vB;
+      void main() {
+        vB = position.y;
+        float cy = mix(uY, -0.9, position.z);
+        float h = mix(0.15, 0.1, position.z);
+        gl_Position = vec4(position.x, cy + position.y * h, 0.0, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uT; uniform float uForca;
+      varying float vB;
+      float acaso(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        float q = floor(uT * 20.0);
+        float lin = floor(gl_FragCoord.y / 3.0);
+        float n = acaso(vec2(lin, q));
+        float risco = step(0.6, acaso(vec2(floor(gl_FragCoord.x / (5.0 + n * 34.0)) + n * 91.0, lin + q * 7.0)));
+        float a = uForca * smoothstep(0.0, 0.7, 1.0 - abs(vB)) * (0.09 + 0.6 * risco * n);
+        gl_FragColor = vec4(vec3(0.92, 0.95, 1.0), a);
+      }`,
+  });
+  const vhs = new THREE.Mesh(geoVhs, matVhs);
+  vhs.frustumCulled = false;
+  vhs.renderOrder = 50;
+  cena.add(vhs);
+
   /* ---- medidas, câmera e projeção ---------------------------------------------- */
   let largura = 1;
   let altura = 1;
+  let fovBase = 70;
+  let fovPosto = 70;
+  let tamPoeira = 30;
   function medir() {
     largura = Math.max(1, recipiente.clientWidth);
     altura = Math.max(1, recipiente.clientHeight);
@@ -443,7 +489,10 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
     camera.aspect = largura / altura;
     camera.fov = camera.aspect < 1 ? 70 : 56;
     camera.updateProjectionMatrix();
-    matPoeira.uniforms.uTam.value = 0.035 * altura * dpr;
+    fovBase = camera.fov;
+    fovPosto = camera.fov;
+    tamPoeira = 0.035 * altura * dpr;
+    matPoeira.uniforms.uTam.value = tamPoeira;
   }
 
   /* ---- a resolução se adapta ao aparelho ----------------------------------------- */
@@ -461,7 +510,7 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
   function aplicarDpr(novo) {
     dpr = novo;
     renderer.setPixelRatio(dpr); // refaz o buffer; o quadro é desenhado logo em seguida
-    matPoeira.uniforms.uTam.value = 0.035 * altura * dpr;
+    tamPoeira = 0.035 * altura * dpr;
   }
   function descer() {
     vigia.provando = true;
@@ -553,7 +602,8 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
   /* ---- o quadro ------------------------------------------------------------------- */
   let aceso = 0;
   let alvoAceso = 0;
-  let uAnt = null;
+  let zAnt = null;
+  const REPOUSO = { x: 0, y: 0, avanco: 0, guinada: 0, arfagem: 0, rolo: 0, fov: 0, anda: 0, vhs: 0, sentido: 1, luz: 0 };
   let perdido = false;
   const eixoY = new THREE.Vector3(0, 1, 0);
   const dir = new THREE.Vector3();
@@ -579,21 +629,42 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
     aoFaiscar?.();
   }
 
-  function quadro(dt, u, t) {
+  function quadro(dt, u, t, T = REPOUSO) {
     if (perdido) return;
-    if (uAnt === null) uAnt = u;
-    const vel = dt > 0 ? ((u - uAnt) * D) / dt : 0; // m/s, positivo para a frente
-    uAnt = u;
+    const camZ = -u * D - T.avanco;
+    if (zAnt === null) zAnt = camZ;
+    const vel = dt > 0 ? (zAnt - camZ) / dt : 0; // m/s, positivo para a frente
+    zAnt = camZ;
     aceso += (alvoAceso - aceso) * Math.min(1, dt * 1.6);
 
-    const camZ = -u * D;
-    const passo = u * D * 1.9;
-    camera.position.set(entre(desvios, u), OLHO + Math.sin(passo) * 0.022, camZ);
-    camera.rotation.set(-0.02, entre(olhares, u) + Math.sin(passo * 0.5) * 0.008, clamp(-vel * 0.004, -0.03, 0.03));
+    // A pose de repouso, mais a tomada do trecho, mais o passo de quem anda (cresce
+    // com a velocidade: parada, sobra o de sempre).
+    const anda = T.anda;
+    const passo = (u * D + T.avanco) * 1.9;
+    camera.position.set(
+      clamp(entre(desvios, u) + T.x + Math.sin(passo * 0.5) * 0.05 * anda, -1.25, 0.74),
+      OLHO + T.y + Math.sin(passo) * (0.022 + 0.034 * anda),
+      camZ,
+    );
+    camera.rotation.set(
+      -0.02 + T.arfagem + Math.sin(passo) * 0.006 * anda,
+      entre(olhares, u) + T.guinada + Math.sin(passo * 0.5) * 0.008,
+      T.rolo + Math.sin(passo * 0.5 + 1.2) * 0.014 * anda,
+    );
+    const fov = fovBase + T.fov;
+    if (Math.abs(fov - fovPosto) > 0.01) {
+      fovPosto = fov;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
     calma.copy(camera.matrixWorldInverse);
     camera.position.x += Math.sin(t * 0.45) * 0.02; // o balanço de quem respira: só no desenho
     camera.rotation.x += Math.sin(t * 0.31) * 0.006;
+    if (T.vhs > 0.01) { // a fita correndo: o quadro dá uns trancos
+      camera.rotation.y += Math.sin(Math.floor(t * 13) * 91.7) * 0.0035 * T.vhs;
+      camera.rotation.x += Math.sin(Math.floor(t * 9) * 37.1) * 0.0025 * T.vhs;
+    }
     camera.updateMatrixWorld();
 
     // Lâmpadas: pêndulo com mola; o vento de quem passa correndo empurra.
@@ -603,8 +674,9 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
       l.poca.visible = perto;
       if (!perto) continue;
       const sopro = clamp(1 - Math.abs(l.z - camZ) / 8) * vel;
-      l.vx += (-9 * l.ax - 0.9 * l.vx + sopro * 0.55 + Math.sin(t * 0.9 + l.fase) * 0.18) * dt;
-      l.vz += (-9 * l.az - 0.9 * l.vz + Math.cos(t * 0.7 + l.fase * 1.7) * 0.14) * dt;
+      // O vento também as afasta para a parede do seu lado.
+      l.vx += (-9 * l.ax - 0.9 * l.vx + sopro * 1.25 + Math.sin(t * 0.9 + l.fase) * 0.18) * dt;
+      l.vz += (-9 * l.az - 0.9 * l.vz + Math.abs(sopro) * (l.x > 0 ? 0.6 : -0.6) + Math.cos(t * 0.7 + l.fase * 1.7) * 0.14) * dt;
       l.ax = clamp(l.ax + l.vx * dt, -0.5, 0.5);
       l.az = clamp(l.az + l.vz * dt, -0.4, 0.4);
       l.grupo.rotation.set(l.ax, 0, l.az);
@@ -620,7 +692,9 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
       const l = lampadas[ordem[i]];
       luzes[i].position.copy(l.bulbo);
       // Some de mansinho antes de trocar de lâmpada: a troca não se vê.
-      luzes[i].intensity = 17 * aceso * respira * suave(15, 10, Math.abs(l.z - camZ + 2.5));
+      // Com a fita correndo, elas piscam.
+      const pisca = 1 - T.vhs * 0.24 * (0.5 + 0.5 * Math.sin(t * 23 + i * 2.1));
+      luzes[i].intensity = 17 * aceso * respira * pisca * suave(15, 10, Math.abs(l.z - camZ + 2.5));
     }
     ceu.intensity = 0.2 + 0.6 * aceso;
     matHalo.opacity = 0.6 * aceso;
@@ -660,7 +734,7 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
     if (maos) {
       const m = maos;
       const du = u - cenas.maos;
-      const alvo = du > -0.3 && du < 0.45 ? 1.06 : 0;
+      const alvo = du > -0.3 && du < 0.24 ? 1.06 : 0; // abrem antes de ela passar entre as duas
       m.v += ((alvo - m.c) * 46 - m.v * 5.2) * dt;
       m.c += m.v * dt;
       if (m.c > 1) { // encostaram: quicam
@@ -710,26 +784,34 @@ export function criarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares
 
     if (fita) {
       const perto = clamp(1 - Math.abs(fita.grupo.position.z - camZ) / 9);
-      fita.v += (-11 * fita.a - 1.1 * fita.v + perto * vel * 0.5 + Math.sin(t * 0.8) * 0.12) * dt;
+      fita.v += (-11 * fita.a - 1.1 * fita.v + perto * vel * 1.1 + Math.sin(t * 0.8) * 0.12) * dt;
       fita.a = clamp(fita.a + fita.v * dt, -0.45, 0.45);
       fita.grupo.rotation.x = fita.a;
       fita.corpo.rotation.y = Math.sin(t * 0.6) * 0.16;
     }
 
-    // O portão abre com mola quando ela chega perto.
-    const abre = suave(n - 1 - 0.75, n - 1 - 0.1, u) * 1.75;
+    // O portão abre com mola na hora em que ela chega: uma fresta antes, tudo ao pousar.
+    const abre = suave(n - 1 - 0.7, n - 1 - 0.3, u) * 0.22 + suave(n - 1 - 0.22, n - 1 - 0.01, u) * 1.53;
     portao.v += ((abre - portao.a) * 30 - portao.v * 5) * dt;
     portao.a += portao.v * dt;
     for (const f of folhas) f.pivo.rotation.y = f.lado * Math.max(0, portao.a);
     const aberto = clamp(portao.a / 1.75);
-    clarao.material.opacity = aberto * 0.5;
-    clarao.scale.setScalar(2 + aberto * 6);
+    clarao.material.opacity = Math.min(1, aberto * 0.5 + T.luz * 0.7);
+    clarao.scale.setScalar(2 + aberto * 6 + T.luz * T.luz * 46); // na travessia, a luz toma o quadro
     clarao.visible = !aquecido || aberto > 0.002;
     luzPortao.intensity = aberto * 24 * aceso;
 
     matPoeira.uniforms.uT.value = t;
     matPoeira.uniforms.uZ.value = camZ;
     matPoeira.uniforms.uForca.value = 0.25 + 0.75 * aceso;
+    matPoeira.uniforms.uTam.value = tamPoeira * (1 + anda * 0.6);
+    vhs.visible = !aquecido || T.vhs > 0.01;
+    if (vhs.visible) {
+      const corre = (t * 0.42) % 1;
+      matVhs.uniforms.uT.value = t % 600;
+      matVhs.uniforms.uY.value = T.sentido < 0 ? -1.2 + 2.4 * corre : 1.2 - 2.4 * corre;
+      matVhs.uniforms.uForca.value = T.vhs;
+    }
     vigiar();
     renderer.render(cena, camera);
     aquecido = true;

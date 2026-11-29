@@ -186,6 +186,8 @@ export const CORDAO_F = /* glsl */ `
   uniform float uPonta;
   uniform float uComp;
   uniform float uOpac;
+  uniform float uPulso;
+  uniform float uFase;
   varying vec2 vUv;
   varying vec3 vN;
   varying vec3 vV;
@@ -200,6 +202,8 @@ export const CORDAO_F = /* glsl */ `
     c += vec3(0.89, 0.16, 0.24) * (0.1 + 0.16 * aceso);
     float ponta = exp(-pow((vUv.x - uPonta) * uComp / 1.3, 2.0));
     c += vec3(1.0, 0.55, 0.5) * ponta * 0.9;
+    // Em viagem, pulsos de luz correm pelo cordão.
+    c += vec3(1.0, 0.5, 0.45) * uPulso * pow(0.5 + 0.5 * sin(vUv.x * uComp * 1.1 - uFase), 10.0) * 0.8;
     gl_FragColor = vec4(c, uOpac);
     ${SAIDA}
   }
@@ -207,13 +211,17 @@ export const CORDAO_F = /* glsl */ `
 export const HALO_F = /* glsl */ `
   uniform float uPonta;
   uniform float uComp;
+  uniform float uBrilho;
+  uniform float uPulso;
+  uniform float uFase;
   varying vec2 vUv;
   varying vec3 vN;
   varying vec3 vV;
   void main() {
     float frente = max(dot(normalize(vN), normalize(vV)), 0.0);
     float aceso = 1.0 - smoothstep(0.0, 9.0, (vUv.x - uPonta) * uComp);
-    float a = pow(frente, 3.0) * (0.1 + 0.2 * aceso);
+    float pulso = uPulso * pow(0.5 + 0.5 * sin(vUv.x * uComp * 1.1 - uFase), 10.0);
+    float a = pow(frente, 3.0) * (0.1 + 0.2 * aceso) * uBrilho + pow(frente, 1.5) * pulso * 0.45;
     gl_FragColor = vec4(vec3(1.0, 0.25, 0.3), a);
     ${SAIDA}
   }
@@ -303,5 +311,27 @@ export const CAUDA_V = /* glsl */ `
     vec3 fria = mix(vec3(0.42, 0.72, 1.0), vec3(1.0, 0.56, 0.78), step(0.5, aR.w));
     vec3 c = mix(vec3(1.0, 0.98, 0.95), fria, smoothstep(0.0, 0.35, t));
     vCor = vec4(c, pow(1.0 - t, 1.6) * uOpac);
+  }
+`;
+
+/* O rastro das estrelas de perto: um risco de cada estrela, do tamanho da velocidade. */
+export const RASTRO_V = /* glsl */ `
+  attribute float aPonta;
+  attribute vec3 aCor;
+  uniform vec3 uRastro;
+  uniform float uOpac;
+  varying vec4 vCor;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position + uRastro * aPonta, 1.0);
+    gl_Position = projectionMatrix * mv;
+    float dist = -mv.z;
+    vCor = vec4(aCor, uOpac * (1.0 - aPonta) * smoothstep(2.0, 10.0, dist) * (1.0 - smoothstep(70.0, 170.0, dist)));
+  }
+`;
+export const RASTRO_F = /* glsl */ `
+  varying vec4 vCor;
+  void main() {
+    gl_FragColor = vCor;
+    ${SAIDA}
   }
 `;
