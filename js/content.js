@@ -526,7 +526,7 @@ window.CONTEUDO = {
     blocos: [
       {
         tipo: 'texto',
-        texto: '[Tem um filme que a gente não consegue ver sem ficar em silêncio no final. Você sabe qual é. Eu sei exatamente em que cena você aperta a minha mão.]',
+        texto: 'Your Name... esse filme vai ser sempre uma lembrança nossa... mesmo sem saber, a gente tem tanto em comum com ele.',
       },
       {
         tipo: 'texto',
