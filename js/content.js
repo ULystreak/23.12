@@ -414,7 +414,7 @@ window.CONTEUDO = {
     blocos: [
       {
         tipo: 'texto',
-        texto: '[Antes de qualquer coisa, teve um jogo. Eu entrei naquela partida para passar o tempo e saí dela pensando em alguém que eu nem conhecia direito.]',
+        texto: 'Lembro dos nossos primeiros momentos... ali eu percebi que estaria pra sempre com você... e não seria apenas só mais uma na minha vida, e sim alguém que estaria comigo em todos os momentos.',
       },
       {
         tipo: 'cena',
