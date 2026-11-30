@@ -15,7 +15,8 @@
    teto quando ela passa. Com a câmera pousada nada é escrito no DOM: só o
    canvas segue desenhando (lâmpadas, esteira, poeira).
    Todas as paradas contam como passo (as mãos, a fita e a esteira têm o que
-   ver); só a esteira sem etiquetas é passagem: a câmera cruza direto.
+   ver); só a esteira sem etiquetas é passagem: a câmera cruza direto. As mãos
+   (SEGUE_SOZINHA) não esperam o toque: indo para a frente, seguem sozinhas.
    Sem WebGL (?webgl=0, html.sem-webgl) ou com movimento reduzido, a classe
    `pp-plano` mostra uma parada de cada vez, em 2D, com os mesmos botões: a
    troca é um fade curto, sem viagem.
@@ -46,6 +47,8 @@ const TROCA = 0.26; // s: na versão plana não há viagem, só um fade curto
 const ASSENTA = 0.22; // s: entre a câmera pousar e os botões aparecerem
 const ABERTURA = 1.05; // s: a placa do título cai antes do primeiro "Avançar"
 const PLAY = 3600; // ms que o PLAY fica na tela depois de pousar
+// s: paradas que seguem sozinhas, como um trecho de vídeo (o "Avançar" ainda adianta)
+const SEGUE_SOZINHA = { maos: 3 };
 const TIQUE_CONTADOR = 0.07; // s: o contador da fita, durante a viagem, anda aos saltos
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -302,6 +305,8 @@ export const capitulo = {
     let viagem = null; // { de, para, dur, t }: a câmera andando
     let assenta = Infinity; // s até os botões aparecerem; Infinity: a fita ainda não começou
     let pronto = false; // os botões estão na tela
+    let seguir = 0; // s até a câmera seguir sozinha (SEGUE_SOZINHA); 0: espera o toque
+    let deFrente = false; // a câmera chegou aqui andando para a frente
     let focoEm = null; // quem recebe o foco quando os botões voltam
     let porPonteiro = !!amb.toque; // o último gesto foi toque ou mouse: o foco não é mexido
     let u = uIni; // onde a câmera está (0 … n-1, fracionário)
@@ -565,6 +570,7 @@ export const capitulo = {
           : ativo === voltarBt ? 'voltar' : ativo === avancarBt || ativo === botao ? 'avancar' : null;
       }
       pronto = false;
+      seguir = 0;
       mostrar(avancarBt, false);
       mostrar(voltarBt, false);
       botao.disabled = true;
@@ -579,6 +585,8 @@ export const capitulo = {
       mostrar(voltarBt, passo > 0);
       botao.disabled = !ultimo;
       if (ultimo) armarSaida(raiz.classList.contains('pp-direto'));
+      // Indo para a frente, algumas paradas não esperam o toque: seguem sozinhas.
+      seguir = !ultimo && deFrente ? SEGUE_SOZINHA[paradas[pontos[passo]].plano] || 0 : 0;
       // O foco só acompanha quem já estava com ele dentro do capítulo, pelo teclado.
       const quer = focoEm || (!porPonteiro && janela.contains(document.activeElement) ? 'avancar' : null);
       focoEm = null;
@@ -592,11 +600,12 @@ export const capitulo = {
     }
 
     /** Um passo para a frente (+1) ou para trás (-1). Durante a viagem, nada (sem fila). */
-    function andar(sentido) {
+    function andar(sentido, sozinha = false) {
       if (!vivo || guardando || viagem || !pronto || saida.fase >= 2) return;
       const alvo = passo + sentido;
       if (alvo < 0 || alvo > N - 1) return;
-      som?.efeito?.('toque');
+      if (!sozinha) som?.efeito?.('toque');
+      deFrente = sentido > 0;
       desarmarSaida();
       recolher();
       const a = Math.min(pontos[alvo], pontos[passo]); // a parada de trás e a da frente do trecho
@@ -669,6 +678,7 @@ export const capitulo = {
       desarmarSaida();
       recolher();
       zerarTomada();
+      deFrente = false; // um pulo não vira vídeo
       const cortou = !!viagem; // o pulo interrompeu uma viagem: o FF/REW não fica preso na tela
       viagem = null;
       passo = alvo;
@@ -744,6 +754,9 @@ export const capitulo = {
       } else if (!pronto && assenta !== Infinity && !guardando && saida.fase < 2) {
         assenta -= dt * ritmo;
         if (assenta <= 0) aprontar();
+      } else if (seguir > 0 && pronto && !guardando) {
+        seguir -= dt * ritmo; // o laço para com a aba escondida: o relógio também
+        if (seguir <= 0) andar(1, true);
       }
       if (saida.fase === 1 || saida.fase === 2) mexeu = sair(dt) || mexeu;
       if (corredor) corredor.quadro(dt, u, agora, tomada); // as lâmpadas, a esteira e a poeira não param
