@@ -448,7 +448,7 @@ window.CONTEUDO = {
         cena: 'esteira',
         // As palavras que caem na esteira, uma por caixa. Palavras curtas
         // cabem melhor. Entre uma caixa e outra o site põe bolas e peças.
-        itens: ['sua risada', 'seus medos', 'todas as noites que passamos juntos', 'mais um jogo para passar tempo com você', 'simplesmente você'],
+        itens: ['sua risada', 'seus sustos', 'todas as noites que passamos juntos', 'mais um jogo para passar tempo com você', 'simplesmente você'],
       },
       {
         tipo: 'texto',
