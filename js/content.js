@@ -381,10 +381,10 @@ window.CONTEUDO = {
 
     // O título: cada letra vira um bloco de brinquedo. Títulos curtos (até
     // umas 5 palavras) ficam mais bonitos.
-    titulo: '[Onde a gente se conheceu]',
+    titulo: 'Onde a gente se conheceu...',
 
     // A frase digitada logo abaixo do título, com letra de videocassete.
-    subtitulo: '[Fita 01: uma fábrica de brinquedos, um corredor escuro e você.]',
+    subtitulo: 'Ali naquele momento eu já sabia que eu sempre queria estar do seu lado.',
 
     // Imagem de fundo do capítulo (opcional). Sem ela, o site desenha a
     // fábrica sozinho.
