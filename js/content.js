@@ -441,7 +441,7 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Uma partida virou duas. Duas viraram a noite inteira. Quando eu vi, eu estava entrando no jogo só para saber se você ia estar lá.]',
+        texto: 'Aí um dia virou dois, que viraram uma noite inteira, e quando eu vi eu estava entrando no server só para ver se você estava lá...',
       },
       {
         tipo: 'cena',
