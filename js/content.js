@@ -463,7 +463,7 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Então, se alguém perguntar, a resposta é essa: a gente se conheceu fugindo de um brinquedo. E eu faria tudo de novo, na mesma ordem.]',
+        texto: 'Mas, se alguém perguntar, a resposta é essa: a gente se conheceu fugindo de um brinquedo. E eu faria tudo de novo, na mesma ordem.',
       },
     ],
 
