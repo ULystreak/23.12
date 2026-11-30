@@ -501,8 +501,8 @@ window.CONTEUDO = {
     //   voltar:  o botão pequeno que volta uma parada
     passos: { avancar: 'Avançar', voltar: 'Voltar' },
 
-    titulo: '[O nosso filme]',
-    subtitulo: '[Dois lugares, o mesmo céu.]',
+    titulo: 'Your Name...',
+    subtitulo: 'Nosso filme',
 
     // A imagem que abre o capítulo.
     // ATENÇÃO: a capa, o encontro e o par de agora são quadros do filme (com os
