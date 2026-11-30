@@ -435,9 +435,9 @@ window.CONTEUDO = {
         tipo: 'cena',
         cena: 'fita',
         // O que vai escrito à mão na etiqueta da fita.
-        etiqueta: '[NOSSA PRIMEIRA PARTIDA]',
+        etiqueta: 'A PRIMEIRA VEZ QUE A GENTE SE FALOU',
         // A data ou o texto pequeno embaixo, na mesma etiqueta.
-        data: '[00/00/0000]',
+        data: '09/08/2026',
       },
       {
         tipo: 'texto',
