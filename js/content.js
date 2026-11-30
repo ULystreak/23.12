@@ -452,7 +452,7 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Eu nunca fui de acreditar que alguma coisa importante pudesse começar assim, de fone no ouvido e com um boneco correndo atrás da gente. Começou.]',
+        texto: 'Eu nunca fui de acreditar que alguma coisa importante pudesse começar de forma tão aleatória, mas eu adorei... essas coisas fazem com que a nossa relação seja incrível... tudo é tão imprevisível, e eu acho isso lindo.',
       },
       {
         tipo: 'imagem',
