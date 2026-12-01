@@ -915,9 +915,9 @@ e talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
       {
         imagem: 'assets/images/encontro-mitsuha-mao.webp',
         alt: 'Ela estende a mão, com o fio vermelho amarrado no dedinho.',
-        foco: { x: 0.47, y: 0.4 },
-        ate: { x: 0.68, y: 0.5 },
-        dedo: { x: 0.745, y: 0.57 },
+        foco: { x: 0.38, y: 0.36 },
+        ate: { x: 0.68, y: 0.64 },
+        dedo: { x: 0.755, y: 0.86 },
       },
       {
         imagem: 'assets/images/encontro-4-ele-mao.webp',
