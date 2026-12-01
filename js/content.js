@@ -542,7 +542,7 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[A hora em que o dia e a noite se encostam dura muito pouco. Foi nesse pedacinho de tempo que eles se viram. A gente também tem as nossas horas assim, e eu guardo todas.]',
+        texto: 'A verdade, gatinha, é que durante muito tempo nós fingimos que não éramos feitos um para o outro... mas a gente sabe a verdade, e eu te amo.',
       },
       {
         tipo: 'imagem',
