@@ -555,8 +555,8 @@ window.CONTEUDO = {
         tipo: 'par',
         dele: 'assets/images/yourname-visao-dele.webp',
         dela: 'assets/images/yourname-visao-dela.webp',
-        legendaDele: '[O que ele via.]',
-        legendaDela: '[O que ela via.]',
+        legendaDele: 'Você',
+        legendaDela: 'Eu',
         // Onde a fita vermelha está em cada imagem, para o fio sair e chegar
         // exatamente ali. x vai de 0 (borda esquerda) a 1 (borda direita); y vai
         // de 0 (topo) a 1 (base). Se trocar as imagens, ajuste estes números.
@@ -572,7 +572,7 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Se um dia eu acordar sem lembrar de nada, eu queria que sobrasse pelo menos isto: a certeza de que eu estava procurando alguém. E que era você.]',
+        texto: 'Se um dia eu acordar sem lembrar de nada, eu queria que sobrasse pelo menos uma lembrança sua, para que, mesmo sem lembrar, eu me apaixonasse por você todo dia.',
       },
     ],
 
