@@ -759,7 +759,7 @@ export async function cenaEncontro(ctx, { frio = false } = {}) {
     // O clarão: um disco de luz bem maior que a tela, e o branco por cima.
     if (!calmo) {
       tl.call(centrarClarao, null, tClarao - 0.02);
-      tl.fromTo(clarao, { scale: 0.08, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.0, ease: 'power2.in', immediateRender: false }, tClarao);
+      tl.fromTo(clarao, { scale: 0.64, opacity: 0 }, { scale: 8, opacity: 1, duration: 1.0, ease: 'power2.in', immediateRender: false }, tClarao);
       tl.to(branco, { opacity: 1, duration: 0.6, ease: 'power1.in' }, tClarao + 0.5);
     } else {
       tl.to(branco, { opacity: 1, duration: 0.9, ease: 'sine.inOut' }, tClarao);

@@ -1274,8 +1274,8 @@ function criarFolha3D(mundo) {
   const amb = mundo.amb || {};
   const R = !!amb.reduzido;
   const baixo = amb.nivel === 'baixo';
-  // px de canvas por largura de folha: 1536 só em tela 3× no nível alto.
-  const U = baixo ? 768 : amb.nivel === 'alto' && (window.devicePixelRatio || 1) > 2 ? 1536 : 1024;
+  // px de canvas por largura de folha: 1536 só em tela 3× no nível alto, e não no toque.
+  const U = baixo ? 768 : amb.nivel === 'alto' && !amb.toque && (window.devicePixelRatio || 1) > 2 ? 1536 : 1024;
   const renderer = mundo.renderer;
   const gl = renderer?.getContext?.();
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -1488,12 +1488,11 @@ function criarFolha3D(mundo) {
     tex.premultiplyAlpha = true;
     tex.colorSpace = THREE.NoColorSpace;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    if (baixo) {
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
-    } else {
-      tex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() || 1);
-    }
+    // Sem mipmap enquanto escreve (gerar a pirâmide a cada quadro pesa na GPU);
+    // fora do baixo, os mipmaps voltam numa subida só, quando a escrita acaba.
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    if (!baixo) tex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() || 1);
     bloco.textura = tex;
     u[bloco.tinta].value = tex;
     const total = 2 * U;
@@ -1510,6 +1509,13 @@ function criarFolha3D(mundo) {
     const faixas = bloco.escrita.tirarFaixas();
     const tex = bloco.textura;
     if (!faixas.length || !tex) return;
+    if (tex.generateMipmaps) {
+      // Recomeçou sobre uma textura já acabada: volta ao modo da escrita.
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return;
+    }
     const alt = bloco.escrita.tela.height;
     const props = renderer?.properties?.get?.(tex);
     const parcial = webgl2 && props?.__webglTexture && props.__version === tex.version
@@ -1546,7 +1552,6 @@ function criarFolha3D(mundo) {
         // flipY: a linha a da tela vira a linha alt − b da textura.
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, alt - b, gl.RGBA, gl.UNSIGNED_BYTE, tela);
       }
-      if (tex.generateMipmaps && tex.minFilter !== THREE.LinearFilter && tex.minFilter !== THREE.NearestFilter) gl.generateMipmap(gl.TEXTURE_2D);
     } catch (erro) {
       console.error('[carta] subir a tinta', erro);
       tex.needsUpdate = true;
@@ -1559,8 +1564,15 @@ function criarFolha3D(mundo) {
     const mudou = e.avancar(passo);
     if (!e.ativo) {
       // Acabou: uma subida inteira e as telas auxiliares vão embora.
+      // Fora do baixo, a final ganha os mipmaps de antes (padrão da CanvasTexture).
       e.tirarFaixas();
-      if (bloco.textura) bloco.textura.needsUpdate = true;
+      if (bloco.textura) {
+        if (!baixo) {
+          bloco.textura.generateMipmaps = true;
+          bloco.textura.minFilter = THREE.LinearMipmapLinearFilter;
+        }
+        bloco.textura.needsUpdate = true;
+      }
       telasFaixa.clear();
       return;
     }

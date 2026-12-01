@@ -317,6 +317,7 @@ function criarVisor(ctx) {
     let seguranca = null;
     let escrita = null;
     let repouso = null;
+    let mundoParado = false;
     const videos = [];
 
     const nomeEl = el('p', { class: 'visor-nome ui-titulo', 'aria-hidden': 'true' });
@@ -419,12 +420,17 @@ function criarVisor(ctx) {
         else video.pause();
       };
       // O andamento: escala da linha e passo da conta, só transform.
+      // Parado ou no fim, pinta a última posição e dorme até o próximo 'play'.
       const pintar = () => {
+        quadroId = 0;
         const d = video.duration;
         const p = Number.isFinite(d) && d > 0 ? clamp(video.currentTime / d) : 0;
         linha.style.transform = `scaleX(${p.toFixed(4)})`;
         conta.style.transform = `translateX(${(p * 100).toFixed(2)}%)`;
-        quadroId = requestAnimationFrame(pintar);
+        if (!video.paused && !video.ended && !fechando && !falhou) quadroId = requestAnimationFrame(pintar);
+      };
+      const retomarPintura = () => {
+        if (!quadroId && !fechando && !falhou) quadroId = requestAnimationFrame(pintar);
       };
 
       ouvir(video, 'loadedmetadata', () => {
@@ -435,7 +441,9 @@ function criarVisor(ctx) {
       ouvir(video, 'waiting', () => {
         if (!video.paused) papel.classList.add('visor-carregando');
       });
+      ouvir(video, 'play', retomarPintura);
       ouvir(video, 'playing', () => {
+        retomarPintura();
         papel.classList.remove('visor-carregando', 'visor-pausado');
         if (document.activeElement === tocar) tela.focus({ preventScroll: true });
         tocar.hidden = true;
@@ -585,6 +593,20 @@ function criarVisor(ctx) {
     }, { capture: true });
     ouvir(fechar, 'click', () => fecharVisor());
 
+    // No celular, com o véu já cheio, o 3D atrás para (só a GPU que ele gasta
+    // por quadro); volta ao fechar, só se fomos nós que paramos e a cena é a mesma.
+    const cenaAntes = diretor?.cena;
+    const pararMundo = () => {
+      if (fechando || terminou || !amb?.toque || !ctx.mundo?.ligado) return;
+      mundoParado = true;
+      ctx.mundo.desligar?.();
+    };
+    const religarMundo = () => {
+      if (!mundoParado) return;
+      mundoParado = false;
+      if (diretor?.cena === cenaAntes && !ctx.mundo?.ligado) ctx.mundo?.ligar?.();
+    };
+
     function fim() {
       if (terminou) return;
       terminou = true;
@@ -595,6 +617,7 @@ function criarVisor(ctx) {
       cancelAnimationFrame(quadroId);
       videos.forEach(soltar);
       gsap.killTweensOf([veu, fechar, quadro]);
+      religarMundo();
       raiz.remove();
       aberto = false;
       atual = null;
@@ -612,6 +635,8 @@ function criarVisor(ctx) {
       fechando = true;
       escrita?.kill();
       cancelAnimationFrame(quadroId);
+      // O mundo volta já, para estar vivo enquanto o véu se desfaz.
+      religarMundo();
       for (const v of videos) {
         try { v.pause(); } catch { /* ignora */ }
       }
@@ -640,7 +665,7 @@ function criarVisor(ctx) {
     palco.append(raiz);
     repouso = quadro.getBoundingClientRect();
     const origem = calmo ? null : saidaPara(de, repouso);
-    gsap.fromTo(veu, { autoAlpha: 0 }, { autoAlpha: 1, duration: calmo ? 0.4 : 0.5, ease: 'none' });
+    gsap.fromTo(veu, { autoAlpha: 0 }, { autoAlpha: 1, duration: calmo ? 0.4 : 0.5, ease: 'none', onComplete: pararMundo });
     // Só opacidade: com autoAlpha o botão não receberia o foco agora.
     gsap.fromTo(fechar, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: calmo ? 0 : 0.3, ease: 'none' });
     if (origem) {

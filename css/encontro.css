@@ -189,6 +189,11 @@
   -webkit-user-select: none;
   -webkit-user-drag: none;
 }
+/* No toque, sem o desfoque: filtro em camada que o js move todo quadro pesa na GPU. */
+@media (pointer: coarse) {
+  .enc-faixa > img,
+  .enc-mao > img { filter: none; }
+}
 
 /* ---- As mãos: deitado, um recorte oval; em pé, empilhadas em faixas ------------ */
 .enc-mao {
@@ -395,17 +400,19 @@
 }
 
 /* ---- O clarão: uma lanterna que se abre, bem maior que a tela, centrada no
-   meio do fio. Miolo de luar, corpo de ouro claro, borda de chama. ---- */
+   meio do fio. Miolo de luar, corpo de ouro claro, borda de chama.
+   O disco tem 40vmax e o js o abre até scale 8 (os 320vmax de antes): a camada
+   rasterizada fica pequena e o degradê, que é macio, não perde nada. ---- */
 .enc-clarao {
   position: absolute;
   left: 50%;
   top: 46%; /* o js põe o centro certo */
-  width: 320vmax;
-  height: 320vmax;
-  margin: -160vmax 0 0 -160vmax;
+  width: 40vmax;
+  height: 40vmax;
+  margin: -20vmax 0 0 -20vmax;
   border-radius: 50%;
   opacity: 0;
-  transform: scale(0.08);
+  transform: scale(0.64);
   will-change: transform, opacity;
   background: radial-gradient(circle closest-side, var(--enc-luz) 0%, rgba(253, 240, 212, 0.97) 22%, rgba(246, 220, 166, 0.72) 42%, rgba(255, 180, 94, 0.24) 66%, transparent 100%);
 }

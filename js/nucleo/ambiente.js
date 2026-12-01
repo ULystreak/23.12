@@ -34,10 +34,10 @@ function nivelPorHeuristica({ ios, android, toque, reduzido }) {
   if (reduzido) return 'medio';
   const nucleos = navigator.hardwareConcurrency || 4;
   const memoria = navigator.deviceMemory || 4; // o Safari e o Firefox não informam
-  const ladoMenor = Math.min(screen?.width || 390, screen?.height || 844);
   if (ios) {
-    // iPhones dos últimos anos sobram; só os bem pequenos/antigos ficam no médio.
-    return ladoMenor <= 375 && (window.devicePixelRatio || 2) <= 2 ? 'medio' : 'alto';
+    // O gargalo no iPhone é a GPU (pixels por quadro): todos começam no médio
+    // (DPR 1,5), os pequenos/antigos inclusive.
+    return 'medio';
   }
   if (android || toque) {
     if (nucleos <= 4 || memoria <= 2) return 'baixo';

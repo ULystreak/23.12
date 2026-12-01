@@ -393,9 +393,13 @@ void main() {
   float nitidez = 1.0 - smoothstep(0.03, 0.3, s);
 
   float d = petala(vP, forma, nitidez);
-  float ang = atan(vP.x, vP.y + 0.3);
-  d += (0.016 * sin(ang * 5.0 + forma * 40.0) + 0.007 * sin(ang * 11.0 + forma * 17.0))
-    * smoothstep(-0.25, 0.45, vP.y) * nitidez;
+  // Borrada (nitidez exatamente 0), a borda ondulada, a nervura e os veios
+  // não somam nada: nem se calculam.
+  if (nitidez > 0.0) {
+    float ang = atan(vP.x, vP.y + 0.3);
+    d += (0.016 * sin(ang * 5.0 + forma * 40.0) + 0.007 * sin(ang * 11.0 + forma * 17.0))
+      * smoothstep(-0.25, 0.45, vP.y) * nitidez;
+  }
 
   // A borda espalha conforme o desfoque (s); nítida, só o antisserrilhado.
   float aa = fwidth(d) * 0.75 + 0.0001;
@@ -408,9 +412,11 @@ void main() {
   g = mix(g, 0.74, liso);
   vec3 cor = mix(mix(uCorBaseA, uCorBaseB, vDados.z), mix(uCorBordaA, uCorBordaB, vDados.z), g);
 
-  float nervura = exp(-vP.x * vP.x / 0.0016) * smoothstep(0.5, -0.6, vP.y);
-  float veios = 0.5 + 0.5 * sin(atan(vP.x, vP.y + 1.1) * 44.0);
-  cor *= 1.0 - nitidez * (0.09 * nervura + 0.04 * veios * smoothstep(-0.6, 0.35, vP.y));
+  if (nitidez > 0.0) {
+    float nervura = exp(-vP.x * vP.x / 0.0016) * smoothstep(0.5, -0.6, vP.y);
+    float veios = 0.5 + 0.5 * sin(atan(vP.x, vP.y + 1.1) * 44.0);
+    cor *= 1.0 - nitidez * (0.09 * nervura + 0.04 * veios * smoothstep(-0.6, 0.35, vP.y));
+  }
 
   cor = mix(cor, uCorLuz, smoothstep(-0.2, 0.0, d) * 0.22);
 
@@ -575,7 +581,8 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     uFoco: { value: FOCO_PADRAO },
     uAbertura: { value: new THREE.Vector2(0.04, 0.008) },
     uNevoa: { value: new THREE.Vector2(3.8, 9.2) },
-    uPerto: { value: reduzido ? new THREE.Vector2(0.6, 1.1) : new THREE.Vector2(0.16, 0.38) },
+    // No toque a rente à lente some antes, para não virar um quad de tela cheia.
+    uPerto: { value: reduzido ? new THREE.Vector2(0.6, 1.1) : amb?.toque ? new THREE.Vector2(0.35, 0.7) : new THREE.Vector2(0.16, 0.38) },
     uLuzDir: { value: new THREE.Vector3(-0.3, 1, 0.45).normalize() },
     uConcha: { value: 0.55 },
     uProtege: { value: new THREE.Vector4(...MIOLO) },

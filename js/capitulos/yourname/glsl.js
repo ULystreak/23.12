@@ -143,7 +143,12 @@ export const TUFO_V = /* glsl */ `
     gl_Position = projectionMatrix * mv;
     // Colado na câmera ou longe demais o tufo é todo transparente (o alfa abaixo
     // dá zero): sai da tela inteiro, em vez de cobrir tudo com pixels descartados.
+    // No toque o tufo rente à câmera some antes (menos pixels por quadro).
+#ifdef TOQUE
+    if (vDist <= 5.0 || vDist >= 330.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#else
     if (vDist <= 2.5 || vDist >= 330.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
   }
 `;
 export const TUFO_F = /* glsl */ `
@@ -159,7 +164,11 @@ export const TUFO_F = /* glsl */ `
     vec4 t = texture2D(uMapa, vUv);
     vec3 c = mix(uSombra, uLuz, t.r);
     c = mix(c, uHor, smoothstep(70.0, 300.0, vDist) * 0.7);
+#ifdef TOQUE
+    float a = t.a * uOpac * smoothstep(5.0, 14.0, vDist) * (1.0 - smoothstep(240.0, 330.0, vDist));
+#else
     float a = t.a * uOpac * smoothstep(2.5, 13.0, vDist) * (1.0 - smoothstep(240.0, 330.0, vDist));
+#endif
     if (a < 0.004) discard;
     gl_FragColor = vec4(c, a);
     ${SAIDA}

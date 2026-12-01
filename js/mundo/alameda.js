@@ -1165,14 +1165,17 @@ void main() {
   float margem = smoothstep(-0.8, -0.15, lago);
   cor = mix(cor, cor * vec3(0.72, 0.7, 0.74), smoothstep(-1.4, -0.6, lago) * (1.0 - margem));
   cor = aquecer(cor, luzQuente(vW));
-  float rasante = 1.0 - clamp(-V.y, 0.0, 1.0);
-  float fresnel = 0.15 + 0.85 * pow(rasante, 5.0);
-  float elev = -V.y + (nC.r - 0.5) * 0.03;
-  float topo = 0.09 + 0.13 * nA.b;
-  vec3 ceuRef = fundo(normalize(vec3(V.x, max(elev, 0.0), V.z)));
-  vec3 copaRef = mix(uNevoa, vec3(0.97, 0.8, 0.88) * (uLuz + CHAMA * 0.35 * uLanternas), 0.6);
-  vec3 agua = mix(vec3(0.16, 0.18, 0.26) * uLuz, mix(copaRef, ceuRef, smoothstep(topo - 0.04, topo + 0.06, elev)), fresnel);
-  cor = mix(cor, agua, margem);
+  // A água só se calcula onde há lago (fora dele a margem é exatamente 0).
+  if (margem > 0.0) {
+    float rasante = 1.0 - clamp(-V.y, 0.0, 1.0);
+    float fresnel = 0.15 + 0.85 * pow(rasante, 5.0);
+    float elev = -V.y + (nC.r - 0.5) * 0.03;
+    float topo = 0.09 + 0.13 * nA.b;
+    vec3 ceuRef = fundo(normalize(vec3(V.x, max(elev, 0.0), V.z)));
+    vec3 copaRef = mix(uNevoa, vec3(0.97, 0.8, 0.88) * (uLuz + CHAMA * 0.35 * uLanternas), 0.6);
+    vec3 agua = mix(vec3(0.16, 0.18, 0.26) * uLuz, mix(copaRef, ceuRef, smoothstep(topo - 0.04, topo + 0.06, elev)), fresnel);
+    cor = mix(cor, agua, margem);
+  }
 
   cor = nevoar(cor, dv);
   gl_FragColor = vec4(acabar(cor), 1.0);
@@ -1302,17 +1305,25 @@ varying float vFlor;
 varying vec3 vQuente;
 void main() {
   vec4 t = texture2D(uFlor, vUv);
+  // O fundo transparente do cartão sai já aqui, antes da luz: só o que de
+  // todo jeito seria descartado (o mesmo limiar de baixo, sem o "some").
+#ifdef SEM_COBERTURA
+  if (t.a < 0.5) discard;
+#else
+  float fa = max(fwidth(t.a), 0.0001);
+  if ((t.a - 0.5) / fa + 0.5 < 0.02) discard;
+#endif
   t.rgb = mix(t.rgb, t.rgb / max(t.a, 0.001), smoothstep(0.12, 0.55, t.a));
   vec3 dv = vW - camA;
   float d = length(dv);
   vec3 n = normalize(vN);
   float some = smoothstep(uPerto.x, uPerto.y, d) * smoothstep(0.08, 0.32, abs(dot(n, dv / max(d, 0.001))));
 #ifdef SEM_COBERTURA
-  if (t.a < 0.5 || some < pontilhado()) discard;
+  if (some < pontilhado()) discard;
   float a = 1.0;
 #else
   // Alfa afiado: a borda fica nítida e a cobertura (MSAA) faz o antisserrilhado.
-  float a = clamp((t.a - 0.5) / max(fwidth(t.a), 0.0001) + 0.5, 0.0, 1.0) * some;
+  float a = clamp((t.a - 0.5) / fa + 0.5, 0.0, 1.0) * some;
   if (a < 0.02) discard;
 #endif
   vec3 cor = t.rgb * vCor * mix(0.8, 1.0, smoothstep(0.3, 0.9, t.a));
@@ -1571,7 +1582,12 @@ void main() {
   vec4 mv = viewA * modelMatrix * vec4(w, 1.0);
   // A que passa rente ao olho some antes de virar um borrão do tamanho da tela.
   vAlfa = smoothstep(0.0, 0.08, min(min(borda.x, borda.y), borda.z)) * smoothstep(0.25, 0.6, -mv.z);
-  gl_PointSize = uPx * (0.6 + 0.6 * aW) / max(0.2, -mv.z);
+  // A que já sumiu não rasteriza nada; no toque, nenhuma passa de 2 × uPx
+  // (o tamanho a ~0,6 m), para não cobrir a tela de fragmentos.
+  gl_PointSize = vAlfa < 0.01 ? 0.0 : uPx * (0.6 + 0.6 * aW) / max(0.2, -mv.z);
+#ifdef TOQUE
+  gl_PointSize = min(gl_PointSize, uPx * 2.0);
+#endif
   vRot = t * (0.6 + 1.4 * aW) + aW * 40.0;
   vLarg = 0.35 + 0.65 * abs(cos(t * (0.9 + aW) + aW * 17.0));
   vW = w;
@@ -1618,6 +1634,9 @@ export function criarAlameda(mundo) {
   const cobertura = nivelAtual !== 'baixo' && renderer.getContext?.()?.getContextAttributes?.()?.antialias !== false;
   const semCobertura = () => (cobertura ? {} : { SEM_COBERTURA: '' });
   const densBase = () => (nivelAtual === 'baixo' ? 0.05 : 0.043);
+  // No toque a GPU é o limite: as copas do médio e do baixo levam menos
+  // cartões, e o uEscala os faz crescer para cobrir o mesmo volume.
+  const cartoesNivel = amb?.toque ? { ...CARTOES, medio: 650, baixo: 420 } : CARTOES;
 
   let densHora = 1;
   let surgido = false;
@@ -1803,6 +1822,7 @@ export function criarAlameda(mundo) {
     vertexShader: VERT_PETALAS,
     fragmentShader: FRAG_PETALAS,
     uniforms: { uCaixa: { value: new THREE.Vector3(9, 6, 18) }, uQueda: { value: reduzido ? 0.35 : 1 }, uPx },
+    defines: amb?.toque ? { TOQUE: '' } : {},
     transparent: true,
     depthWrite: false,
   }));
@@ -1962,7 +1982,7 @@ export function criarAlameda(mundo) {
   function aplicarNivel(nivel) {
     if (!CARTOES[nivel]) return;
     nivelAtual = nivel;
-    const parte = CARTOES[nivel] / CARTOES.alto;
+    const parte = cartoesNivel[nivel] / CARTOES.alto;
     // Os cartões nasceram em ordem sorteada: cortar o fim tira uma amostra
     // uniforme da copa, e os que ficam crescem para cobrir o buraco.
     for (const v of variantes) {

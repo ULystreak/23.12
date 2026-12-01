@@ -498,6 +498,11 @@ html.reduzido #dica::after { animation: none; }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .ui-folha:not([data-tom="papel"]) { background: var(--vidro); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
 }
+/* No toque, nada de embaçar o canvas que se redesenha todo quadro: o vidro fica
+   mais fechado, como sem suporte. */
+@media (pointer: coarse) {
+  .ui-folha:not([data-tom="papel"]) { background: var(--vidro-forte); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 .ui-folha::before {
   /* os cantinhos dourados, a 8 px da borda */
   content: "";

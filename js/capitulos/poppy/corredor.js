@@ -81,7 +81,7 @@ function montarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cena
   canvas.setAttribute('aria-hidden', 'true');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !amb.toque, alpha: false, powerPreference: 'high-performance' });
   } catch {
     return null;
   }

@@ -691,6 +691,13 @@ html:not(.sem-entrada) #mini { z-index: 62; }
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
+/* No toque, o painel fica só no fundo fechado (--mini-fundo), sem embaçar o canvas. */
+@media (pointer: coarse) {
+  #mini:not([data-pele="poppy"]) .mini-painel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 #mini :focus-visible { outline-color: var(--mini-foco); }
 
 /* ---- O botão: o disco com o aro dourado ------------------------------------------------ */

@@ -200,7 +200,8 @@ export async function criarMundo(opcoes) {
     THREE = await import('../../lib/three.module.min.js');
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: amb.nivel !== 'baixo',
+      // No toque o MSAA custa caro na GPU; a alameda lê o atributo e se adapta.
+      antialias: amb.nivel !== 'baixo' && !amb.toque,
       alpha: false,
       stencil: false,
       powerPreference: 'high-performance',
@@ -351,6 +352,12 @@ export async function criarMundo(opcoes) {
     const ordenado = [...medidor.janela].sort((x, y) => x - y);
     const ritmo = ordenado[Math.floor(ordenado.length / 2)];
     if (!(ritmo >= 28 && ritmo <= 38) || media > 1.4 * ritmo) return false;
+    // No iOS a GPU lenta também quantiza os quadros em 33 ms: no toque, antes
+    // de aceitar o teto, a nitidez desce um degrau (se ainda passa de DPR 1).
+    if (amb.toque && !medidor.testouTeto && Math.min(window.devicePixelRatio || 1, dprAtual) > 1) {
+      medidor.testouTeto = true;
+      return false;
+    }
     medidor.limite = Math.max(medidor.limite, 1.4 * ritmo);
     return true;
   }
@@ -363,7 +370,10 @@ export async function criarMundo(opcoes) {
     medidor.amostras.push(bruto);
     if (medidor.amostras.length < AMOSTRAS_RITMO) return;
     const ordenado = [...medidor.amostras].sort((x, y) => x - y);
-    medidor.limite = Math.max(QUADRO_LENTO_MS, 1.4 * ordenado[Math.floor(AMOSTRAS_RITMO * 0.2)]);
+    const regua = Math.max(QUADRO_LENTO_MS, 1.4 * ordenado[Math.floor(AMOSTRAS_RITMO * 0.2)]);
+    // No toque a régua não passa de 26 ms: 33 ms ali pode ser GPU lenta; o
+    // teto de 30 Hz verdadeiro fica com tetoDe30Hz.
+    medidor.limite = amb.toque ? Math.min(26, regua) : regua;
   }
 
   function medir(bruto, agora) {
@@ -417,7 +427,8 @@ export async function criarMundo(opcoes) {
   function nitidezMaxima(ligar = true) {
     if (ligar) {
       if (dprGuardado === null) dprGuardado = dprAtual;
-      dprAtual = Math.min(window.devicePixelRatio || 1, 3);
+      // No toque, no máximo DPR 2 e meio degrau acima do que o medidor deixou.
+      dprAtual = Math.min(window.devicePixelRatio || 1, amb.toque ? Math.min(2, dprGuardado + 0.5) : 3);
     } else {
       if (dprGuardado === null) return;
       dprAtual = Math.min(dprAtual, dprGuardado);
