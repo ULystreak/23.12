@@ -530,14 +530,10 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Ele fala de duas pessoas que se procuram sem saber o nome uma da outra. Toda vez que eu vejo, eu penso que a gente teve sorte: eu sei o seu.]',
+        texto: 'Eu normalmente não acredito nessas coisas, mas com você é real... existe um fio no nosso dedo, e eu sempre vou lembrar de você... meu 0,1%.',
       },
       {
         tipo: 'cordao',
-      },
-      {
-        tipo: 'texto',
-        texto: '[No filme, o tempo é um cordão trançado: os fios se torcem, se embaraçam, às vezes se desfazem e depois se ligam de novo. Eu gosto de pensar que o nosso é assim também.]',
       },
       {
         tipo: 'imagem-cheia',
