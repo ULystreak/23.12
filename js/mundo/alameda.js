@@ -31,6 +31,13 @@
 import { clamp, lerp, suave, semente, espera } from '../nucleo/util.js';
 import { pintarCometa } from './hora.js';
 
+// O cometa do céu: quanto dura cada travessia, de quanto em quanto volta e para onde
+// vai (a cabeça desce para a direita; a cauda, pintada em pintarCometa, fica para trás).
+const COMETA_VOO = 13; // s
+const COMETA_CICLO = 24; // s
+const faixa = (a, b, x) => suave((x - a) / (b - a));
+const COMETA_DIR = { x: Math.cos(0.76 * Math.PI - Math.PI), y: -Math.sin(Math.PI - 0.76 * Math.PI) };
+
 /* ---- lugar ------------------------------------------------------------------ */
 
 const MEIA_PISTA = 1.75; // o caminho tem 3,5 m
@@ -1621,6 +1628,7 @@ export function criarAlameda(mundo) {
   let cometa = null; // false se não deu para criar: não tenta de novo a cada quadro
   let cometaDesde = 0;
   let cometaPronto = false;
+  let metade = null; // o pedaço que se solta do cometa no meio da travessia
   const corNevoa = [...NEVOA];
   const olho = new THREE.Vector3();
   const camPos = new THREE.Vector3();
@@ -2019,6 +2027,12 @@ export function criarAlameda(mundo) {
     cometa.visible = false;
     cometaDesde = t;
     grupo.add(cometa);
+    metade = new THREE.Mesh(cometa.geometry, cometa.material.clone());
+    metade.name = 'cometa-metade';
+    metade.renderOrder = -5;
+    metade.frustumCulled = false;
+    metade.visible = false;
+    grupo.add(metade);
     const pronto = () => { cometaPronto = true; };
     try {
       renderer.initTexture?.(mapa);
@@ -2048,12 +2062,58 @@ export function criarAlameda(mundo) {
     const meiaA = Math.tan(((camera.fov || 58) * Math.PI) / 360) * 3.2;
     const meiaL = meiaA * (camera.aspect || 1);
     const lado = Math.min(meiaA * 1.12, meiaL * 2.05);
-    // Desce devagar e vai para a direita ao longo de ~70 s; parado no reduzido.
-    const anda = reduzido ? 0 : 1 - Math.exp(-(t - cometaDesde) / 70);
-    cometa.position.set(olho.x + meiaL * 0.06 + lado * 0.07 * anda, olho.y + meiaA * 0.55 - lado * 0.06 * anda, olho.z - 3.2);
-    cometa.scale.set(lado, lado, 1);
-    cometa.material.opacity = k * k * (0.9 + 0.06 * Math.sin(0.9 * t)) * comuns.uSurgir.value;
-    cometa.visible = true;
+    const luz = k * k * comuns.uSurgir.value;
+    if (reduzido) {
+      // Parado no movimento reduzido: o cometa fica no alto, inteiro.
+      metade.visible = false;
+      cometa.rotation.z = 0;
+      cometa.position.set(olho.x + meiaL * 0.06, olho.y + meiaA * 0.55, olho.z - 3.2);
+      cometa.scale.set(lado, lado, 1);
+      cometa.material.opacity = luz * (0.9 + 0.06 * Math.sin(0.9 * t));
+      cometa.visible = true;
+      return;
+    }
+    // Atravessa o céu de cima à esquerda para baixo à direita em COMETA_VOO s,
+    // se divide no meio do caminho e os dois pedaços seguem abrindo; depois
+    // some e volta no ciclo seguinte.
+    const c = (t - cometaDesde) % COMETA_CICLO;
+    if (c > COMETA_VOO) {
+      cometa.visible = false;
+      metade.visible = false;
+      return;
+    }
+    const p = c / COMETA_VOO;
+    const entra = faixa(0, 0.12, p) * (1 - faixa(0.86, 1, p)); // aparece e se apaga nas pontas
+    const alcance = Math.hypot(meiaL, meiaA) * 1.25 + lado * 0.2;
+    const meio = { x: olho.x + meiaL * 0.1, y: olho.y + meiaA * 0.42 }; // o ponto do céu que ele cruza
+    const s = (p - 0.5) * 2 * alcance; // distância andada a partir do meio
+    const parte = faixa(0.4, 0.75, p); // 0: inteiro; 1: os dois já abertos
+    const abre = 0.16 * parte; // rad que cada pedaço se afasta da rota
+    const lampejo = Math.exp(-(((p - 0.43) / 0.035) ** 2)); // o clarão da quebra
+    const corte = Math.max(0, s - (0.43 - 0.5) * 2 * alcance); // quanto andou depois da quebra
+    const pos = (malha, giro, escala, brilho) => {
+      // A cabeça vem pela rota até a quebra e, dali, sai girada de `giro`.
+      const ax = COMETA_DIR.x * (s - corte);
+      const ay = COMETA_DIR.y * (s - corte);
+      const cg = Math.cos(giro);
+      const sg = Math.sin(giro);
+      const dx = COMETA_DIR.x * cg - COMETA_DIR.y * sg;
+      const dy = COMETA_DIR.x * sg + COMETA_DIR.y * cg;
+      const cabX = meio.x + ax + dx * corte;
+      const cabY = meio.y + ay + dy * corte;
+      const l = lado * escala;
+      // A cabeça fica em (0.3, -0.3) do quadro: o centro gira em volta dela.
+      const ox = 0.3 * l;
+      const oy = -0.3 * l;
+      malha.position.set(cabX - (ox * cg - oy * sg), cabY - (ox * sg + oy * cg), olho.z - 3.2);
+      malha.rotation.z = giro;
+      malha.scale.set(l, l, 1);
+      malha.material.opacity = luz * entra * brilho;
+      malha.visible = true;
+    };
+    pos(cometa, -abre, 1 - 0.2 * parte, 0.95 + 0.5 * lampejo);
+    if (p < 0.43) metade.visible = false;
+    else pos(metade, abre, 0.8 - 0.05 * parte, (0.95 + 0.5 * lampejo) * faixa(0.43, 0.5, p));
   }
 
   // Chamado por mundo.js a cada quadro, antes do render. `deriva` é o passo de
