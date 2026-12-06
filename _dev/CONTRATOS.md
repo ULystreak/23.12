@@ -39,7 +39,6 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
   - `cartasDoChao(conteudo)` → array de `{ id, nome, tipo: 'video' | 'galeria', video, capa, midias }`. Itens de `cartasChao.itens` (sem nome, descartados) viram `tipo: 'video'` com `id: 'chao-N'` (N sequencial entre os aceitos). `cartasChao.surpresinha` (com nome) vem por último, com `id: 'chao-surpresinha'`, `tipo: 'galeria'`, `video: ''`, `capa: ''` e `midias` (só as que têm `foto` ou `video`, com `legenda`). Carta sem vídeo continua na lista.
   - `temCartas(conteudo)` → boolean: `cartasDoChao(conteudo).length > 0`.
   - `temEncontro(conteudo)` → boolean: algum item de `encontro.quadros` tem `imagem` string não vazia.
-  - `temMenu(conteudo)` → boolean: `conteudo.menu` é objeto e não array.
   - `voltarAoMundo(ctx)` → Promise: `pergaminho.enrolar()`; zera `estado.envelope`; `Promise.all([pergaminho.soltar(), envelope ? envelope.irEmbora().then(() => envelope.dispose()) : null])`. Quem chama é mao.js.
   - `criarDiretor()` → objeto `diretor` (métodos abaixo) e instala `window.__carta`.
 
@@ -73,8 +72,6 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
   - `pxParaNdc(x, y, largura = innerWidth, altura = innerHeight)` → `{ x, y }`.
   - `vetorLeve(x = 0, y = 0, z = 0)` → objeto com `x`, `y`, `z` e métodos.
   - `objetoLeve()` → objeto com `position`, `rotation`, `scale`, `visible`, `add`, `remove`, `attach`, `traverse`.
-  - `menuLembrado()` → boolean.
-  - `lembrarMenu(sim = true)` → nada.
   - `enderecoDaCena(cena, extra = {}, som = null)` → string (endereço).
 
 ### css/base.css (670 linhas)
@@ -136,7 +133,7 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
 
 ### js/inventario.js (320 linhas)
 - **Exporta:**
-  - `FITA_PEQUENA` → string SVG (viewBox 92 × 60) da fita cassete com coração no rótulo. Usada na faixa fixa desta bolsa e por `js/cenas/menu.js` (chão do menu).
+  - `FITA_PEQUENA` → string SVG (viewBox 92 × 60) da fita cassete com coração no rótulo. Usada na faixa fixa desta bolsa.
   - `criarInventario({ conteudo, amb, som, raiz })` → API `inventario` (abaixo).
   - Doc diz: o cabeçalho e `_dev/ROTEIRO2.md` (§3c) dizem `{ conteudo, amb, som, recursos, raiz }`. Código faz: não recebe `recursos` (`main.js` passa, e é ignorado).
   - API: `guardar(item)` → boolean (true se novo; mesmo id só atualiza); `tem(id)`; `itens` (getter, cópia na ordem de entrada); `mostrarBotao()`; `esconderBotao()`; `liberar(sim)`; `manterLivre(sim = true)`; `reabrir(id)` → Promise; `abrirFolha()` → boolean; `fecharFolha(imediato = false)`; `aberto` (getter: folha aberta ou item reaberto); `aoMudar(fn)` → função que cancela.
@@ -199,7 +196,7 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
   - `atualizar(dt, t, deriva = 0)` → `undefined`. Chamado a cada quadro por `mundo.js`, antes do render. O cabeçalho do arquivo diz `atualizar(dt, t)`: o terceiro argumento existe e é obrigatório na prática.
   - `aplicarHora(estado)` → `undefined`. Recebe o objeto de `estadoDaHora` (hora.js).
   - `nivel(nivel)` → `undefined`. `'alto' | 'medio' | 'baixo'`.
-  - `afastar(metros = 0, duracao = 1.2)` → `undefined`. Usado por `js/cenas/menu.js:535` (com 0) e por `js/mundo/folha.js:1561`.
+  - `afastar(metros = 0, duracao = 1.2)` → `undefined`. Usado por `js/cenas/menu.js` (com 0) e por `js/mundo/folha.js:1561`.
   - `uniformes` → objeto `comuns` (`uNevoa, uCeu, uDens, uTarde, uLuz, uNoite, uSurgir, uTempo, uVao, uVaoZ, uDeriva`). Usado por `js/mundo/ele.js:548`.
   - `centro(z)` → número: x do meio do caminho em `z` do mundo (desconta `derivaAtual`). Não tem chamador em `js/`; só o cabeçalho e `_dev/DIRECAO.md` o citam.
 
@@ -294,7 +291,7 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
 ### js/cenas/final.js (323 linhas)
 - **Exporta:**
   - `entregaNaMao(ctx)` → boolean. Põe ele à frente de ela e a carta na mão dele, e marca `estado.entrega = true`. Devolve false, sem mudar nada, se não há WebGL, se não há carta ou a carta já está aberta, se `conteudo.mao.ele === false` ou se algo falha. Chamada por js/cenas/encontro.js (linha 178), sob o clarão.
-  - `cenaFinal(ctx, { frio } = {})` → Promise (async). Só resolve quando ela toca na pílula que leva ao menu (`depois.seguir`). Sem o bloco `menu`, nunca resolve.
+  - `cenaFinal(ctx, { frio } = {})` → Promise (async). Só resolve quando ela toca na pílula `menu-ir` (`depois.seguir`), que aparece sempre, com ou sem o bloco `menu` no content.js.
 
 
 ### css/final.css (152 linhas)
@@ -306,15 +303,18 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
   - `criarDepois(ctx)` → objeto `{ temContador, temResposta, get dias(), contar, escrever, repousar, seguir, reescrever, noAlto, limparFim, reposicionar, raiz }`. `contar()`, `escrever()`, `reescrever()` e `limparFim()` devolvem Promise. `seguir` é uma Promise (não função) que resolve no toque da pílula. `repousar()`, `noAlto()` e `reposicionar()` devolvem nada. `raiz` é o `div.depois`.
   - `diasDeVida(nascimento, hoje = new Date())` → inteiro de dias entre `nascimento` ('AAAA-MM-DD') e `hoje` (Date ou 'AAAA-MM-DD'); `null` se a data é vazia, inválida ou futura.
 
-### js/cenas/menu.js (895 linhas)
+### js/cenas/menu.js (o céu do fim; o nome ficou por contrato)
 - **Exporta:**
-  - `cenaMenu(ctx, { frio } = {})` → `async`; nunca resolve (`await new Promise(() => {})`). Roda referências e menu.
-  - `portao(ctx, cena)` → Promise. Mostra o portão da parte `cena` e resolve depois do toque e da saída. Resolve já, sem portão, se `menu.partes[cena]` está vazio.
+  - `cenaMenu(ctx, { frio } = {})` → `async`; nunca resolve. Publica só a etapa `menu`. Manda a folha embora, deixa o contador no alto (`criarDepois`/`noAlto`), pede `mundo.meteoros.chuva()` e cria o yin-yang (`js/mundo/yinyang.js`, por import dinâmico; sem WebGL, o SVG `.menu-yinyang`). Não lê `conteudo.menu`.
+
+### js/mundo/yinyang.js
+- **Exporta:**
+  - `criarYinYang(mundo, amb)` → `{ objeto, descartar() }`. `objeto` é um `THREE.Points` de nome `yinyang` (60/30/12 mil pontos por nível), preso à posição da câmera a 3,2 m. O dedo espalha os pontos no vertex shader; `descartar()` solta ouvintes, geometria e material.
 
 ### css/resposta.css (388 linhas)
 - **Exporta:** nada (arquivo de estilo). Não tem JavaScript.
 
-### css/menu.css (699 linhas)
+### css/menu.css (o véu do movimento reduzido e o yin-yang em SVG da versão sem WebGL)
 - **Exporta:** nada (arquivo de estilo).
 
 ### js/capitulos/poppy.js (528 linhas)
@@ -405,7 +405,6 @@ Este arquivo é a referência rápida do que cada módulo exporta e com que assi
   - `temContador(conteudo)` → `contador.nascimento` no formato AAAA-M-D.
   - `temResposta(conteudo)` → `resposta` existe e `ativa !== false`.
   - `etapasDoFinal(conteudo = lerConteudo())` → lista de etapas da cena final.
-  - `temMenu(conteudo)` → `menu` é objeto que não é array.
   - `videosDeTeste(pasta, { falho = false })` → caminhos relativos à raiz dos .mp4 da pasta, em ordem; com `falho`, acrescenta `nao-existe.mp4`.
   - `ERRO_ESPERADO = /nao-existe\.mp4/`.
   - `injetarVideos(page, videos, midias = null)` → Promise; intercepta js/content.js (page.route) e acrescenta código que põe `item.video` em cada carta e, com `midias`, `surpresinha.midias`.

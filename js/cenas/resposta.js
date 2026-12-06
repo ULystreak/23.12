@@ -2,11 +2,11 @@
    RESPOSTA: o contador dos dias dela e a folha em que ela escreve de volta
    ============================================================================
    Não é cena. js/cenas/final.js chama criarDepois, contar, escrever, repousar
-   e seguir; js/cenas/menu.js chama criarDepois, noAlto, limparFim, reposicionar
-   e reescrever. Tudo mora em div.depois, dentro de #palco: o véu da noite, o
+   e seguir; js/cenas/menu.js (o céu do fim) chama criarDepois, noAlto e
+   limparFim. Tudo mora em div.depois, dentro de #palco: o véu da noite, o
    contador (o número na letra da senha, a flor de pontinhos, os dias que
    importam e a virada da meia-noite), a folha "Escrever de volta" e a fileira
-   de baixo (a pena e, com o menu do fim, a pílula "Continuar").
+   de baixo (a pena e a pílula "Continuar", que leva ao céu do fim).
 
    O texto dela fica só no aparelho dela (localStorage carta2312:resposta).
    NADA é enviado sozinho e não há servidor: o toque dela em "Enviar para ele"
@@ -16,9 +16,8 @@
    calendário do aparelho, então o dia fingido também vira à meia-noite.
    ========================================================================== */
 
-import { el, svg, suave, espera, menuLembrado, debounce } from '../nucleo/util.js';
+import { el, svg, suave, espera, debounce } from '../nucleo/util.js';
 import { comoPromise } from '../nucleo/movimento.js';
-import { temMenu } from '../nucleo/diretor.js';
 
 const CHAVE = 'carta2312:resposta';
 const ESCALA_ALTO = 0.46; // o contador pequeno no alto
@@ -116,7 +115,6 @@ export function criarDepois(ctx) {
   const c = conteudo.contador || {};
   const r = conteudo.resposta && typeof conteudo.resposta === 'object' ? conteudo.resposta : null;
   const rotulos = r?.rotulos || {};
-  const comMenu = temMenu(conteudo);
 
   // ?hoje= (só teste): desvio fixo em dias sobre a data local do aparelho.
   const fingido = lerData(amb.params?.get?.('hoje'));
@@ -495,7 +493,7 @@ export function criarDepois(ctx) {
     gsap.to(contador, { y: yNoAlto(), scale: ESCALA_ALTO, duration: duracao, ease: 'power2.inOut' });
   }
 
-  /** Entrada fria do menu: o contador já pequeno no alto, sem contar, sem flor. */
+  /** Entrada fria do céu do fim: o contador já pequeno no alto, sem contar, sem flor. */
   function noAlto() {
     montar();
     raiz.setAttribute('data-fim', '');
@@ -806,7 +804,7 @@ export function criarDepois(ctx) {
     }
   }
 
-  /** A folha de novo, pela pena do fim ou pelo "Escrever de volta" do menu. Esc ou toque fora fecham. */
+  /** A folha de novo, pela pena do fim. Esc ou toque fora fecham. */
   async function reescrever() {
     if (aberta || reescrevendo || ctx.inventario?.aberto || !temResposta) return;
     reescrevendo = true;
@@ -841,26 +839,20 @@ export function criarDepois(ctx) {
   function montarFileira() {
     if (!reabrir && temResposta) {
       const nome = texto(rotulos.reabrir) || 'Escrever de volta';
-      // Com o menu, a pena fica sozinha à esquerda e o meio é da pílula "Continuar".
-      reabrir = comMenu
-        ? el('button', {
-          type: 'button',
-          class: 'depois-reabrir ui-redondo',
-          dataset: { acao: 'resposta-abrir', tom: 'noite', so: 'pena' },
-          'aria-label': nome,
-        }, svg(ICONE_PENA))
-        : el('button', {
-          type: 'button',
-          class: 'depois-reabrir ui-pilula',
-          dataset: { acao: 'resposta-abrir', tom: 'noite' },
-        }, [svg(ICONE_PENA), el('span', null, nome)]);
+      // A pena fica sozinha à esquerda: o meio é da pílula "Continuar".
+      reabrir = el('button', {
+        type: 'button',
+        class: 'depois-reabrir ui-redondo',
+        dataset: { acao: 'resposta-abrir', tom: 'noite', so: 'pena' },
+        'aria-label': nome,
+      }, svg(ICONE_PENA));
       reabrir.addEventListener('click', () => reescrever());
       sentirToque(reabrir);
       raiz.append(reabrir);
     }
-    if (!ir && comMenu) {
-      const rm = conteudo.menu?.rotulos || {};
-      const nome = (menuLembrado() ? texto(rm.voltar) : '') || texto(rm.continuar) || 'Continuar';
+    // A pílula aparece sempre, com ou sem o bloco menu no content.js.
+    if (!ir) {
+      const nome = texto(conteudo.menu?.rotulos?.continuar) || 'Continuar';
       ir = el('button', {
         type: 'button',
         class: 'depois-ir ui-pilula',
@@ -903,7 +895,7 @@ export function criarDepois(ctx) {
     }
   }
 
-  /** O menu chega: a pena e a pílula saem em 0,3 s e deixam o DOM. */
+  /** O céu do fim chega: a pena e a pílula saem em 0,3 s e deixam o DOM. */
   function limparFim() {
     const botoes = botoesDaFileira();
     if (!botoes.length) return Promise.resolve();

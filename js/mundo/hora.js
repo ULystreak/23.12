@@ -68,6 +68,7 @@ const ROTEIRO = {
   'encontro:maos': { hora: 'noite', s: 6 },
   'encontro:carta': { hora: 'noite', s: 3 },
   final: { hora: 'noite', s: 3 },
+  // O céu do fim: o mesmo preto, com o breu cheio (meteoros) e o yin-yang.
   menu: { hora: 'noite', s: 3 },
 };
 

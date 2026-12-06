@@ -10,7 +10,6 @@
 let fatorRapido = 1;
 let interruptor = null;
 
-const CHAVE_MENU = 'carta2312:menu';
 const PARAMETROS_QUE_FICAM = ['rapido', 'nivel', 'webgl', 'reduzido', 'mudo'];
 
 /** Define o fator de ?rapido (0,1 a 60). Chamado uma vez no boot. */
@@ -227,24 +226,6 @@ export function objetoLeve() {
     attach() {},
     traverse() {},
   };
-}
-
-/** A marca do menu no aparelho dela: ela já chegou ao fim uma vez. */
-export function menuLembrado() {
-  try {
-    return localStorage.getItem(CHAVE_MENU) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function lembrarMenu(sim = true) {
-  try {
-    if (sim) localStorage.setItem(CHAVE_MENU, '1');
-    else localStorage.removeItem(CHAVE_MENU);
-  } catch {
-    /* aba anônima ou armazenamento cheio: segue sem marca */
-  }
 }
 
 /**

@@ -4,7 +4,7 @@
    Quando o céu fica preto (o `breu` de hora.js, a partir da cena da mão), os
    meteoros cruzam o alto em diagonal, com cauda, e no meio do caminho cada um
    se parte em dois pedaços (o azul segue, o rosa se solta) que abrem um pouco
-   e se apagam. Irmãos pequenos do cometa do menu (alameda.js), que continua
+   e se apagam. Irmãos pequenos do cometa da noite (alameda.js), que continua
    lá.
 
    Como o cometa, ficam a 3,2 m da câmera e somados por cima das copas: elas
@@ -13,9 +13,10 @@
 
    Um lançamento a cada 4 a 9 s, de 1 a 3 meteoros conforme o nível (alto 3,
    médio 2, baixo 1), sorteados por semente: a mesma chuva em toda abertura.
-   No movimento reduzido: um só, raro e lento, que não se parte.
+   No movimento reduzido: um só, raro e lento, que não se parte. No céu do fim
+   (js/cenas/menu.js) a chuva engrossa: `chuva()` corta a espera pela metade.
 
-   criarMeteoros(mundo, amb) → { grupo, aplicarHora(e), atualizar(dt) }
+   criarMeteoros(mundo, amb) → { grupo, aplicarHora(e), atualizar(dt), chuva() }
    ========================================================================== */
 
 import { clamp, suave, semente } from '../nucleo/util.js';
@@ -102,6 +103,7 @@ export function criarMeteoros(mundo, amb) {
 
   let forca = 0; // o breu da hora: 0 antes da mão, 1 com o céu preto
   let falta = 1.2; // s até o próximo lançamento
+  let ritmo = 1; // multiplica a espera entre lançamentos
 
   function apagar(m) {
     m.vivo = false;
@@ -133,7 +135,7 @@ export function criarMeteoros(mundo, amb) {
       m.abre = calmo ? 0 : 0.09 + 0.07 * sorte(); // rad que cada pedaço se afasta da rota
       atraso += 0.3 + 0.5 * sorte();
     }
-    falta = calmo ? 14 + 10 * sorte() : 4 + 5 * sorte();
+    falta = calmo ? 14 + 10 * sorte() : (4 + 5 * sorte()) * ritmo;
   }
 
   function mover(m, dt) {
@@ -173,6 +175,10 @@ export function criarMeteoros(mundo, amb) {
     grupo,
     aplicarHora(e) {
       forca = clamp(Number(e?.breu) || 0);
+    },
+    chuva() {
+      ritmo = 0.5;
+      falta = Math.min(falta, 1.5);
     },
     // No aoQuadro do mundo: depois da câmera, antes do render.
     atualizar(dt) {

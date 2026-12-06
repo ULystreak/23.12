@@ -9,12 +9,12 @@
    quais são puladas quando o content.js não as sustenta (PULAR).
 
    Atalhos: ?cena=senha|musica|inicio|poppy|carta2|yourname|mao|cartas|encontro|final|menu
-   (?cena=segredos é apelido antigo de cartas). ?menu=0|1 esquece ou grava a
-   marca do menu; ?volta=1 pede o portão antes de uma parte.
+   (?cena=segredos é apelido antigo de cartas). A cena 'menu' é o céu do fim:
+   o nome ficou por contrato.
    ========================================================================== */
 
 import { cenaAbertura } from '../cenas/abertura.js';
-import { lembrarMenu, espera, enderecoDaCena } from './util.js';
+import { espera, enderecoDaCena } from './util.js';
 
 export const ORDEM = ['senha', 'musica', 'inicio', 'poppy', 'carta2', 'yourname', 'mao', 'cartas', 'encontro', 'final', 'menu'];
 
@@ -89,16 +89,10 @@ export function temEncontro(conteudo) {
   return Array.isArray(quadros) && quadros.some((q) => typeof q?.imagem === 'string' && q.imagem.trim());
 }
 
-export function temMenu(conteudo) {
-  const m = conteudo?.menu;
-  return !!m && typeof m === 'object' && !Array.isArray(m);
-}
-
 const PULAR = {
   senha: (c) => !temSenha(c),
   cartas: (c) => !temCartas(c),
   encontro: (c) => !temEncontro(c),
-  menu: (c) => !temMenu(c),
 };
 
 /** Enrola a folha e manda o envelope embora: a mão volta ao mundo limpo. */
@@ -159,10 +153,10 @@ function marcarRetomada(cena, som) {
 function limparEndereco() {
   try {
     const params = new URLSearchParams(location.search);
-    if (!['cena', 'musica', 'volta'].some((n) => params.has(n))) return;
+    if (!['cena', 'musica'].some((n) => params.has(n))) return;
     // O fundo ainda pode nascer depois e quer saber por onde ela chegou.
     if (params.get('cena')) document.documentElement.dataset.chegada = params.get('cena');
-    for (const n of ['cena', 'musica', 'volta']) params.delete(n);
+    for (const n of ['cena', 'musica']) params.delete(n);
     const resto = params.toString();
     history.replaceState(history.state, '', `${location.pathname}${resto ? `?${resto}` : ''}${location.hash}`);
   } catch {
@@ -275,14 +269,6 @@ export function criarDiretor() {
       const params = new URLSearchParams(location.search);
       const pedida = params.has('musica') ? Number(params.get('musica')) : -1;
       faixaPendente = Number.isInteger(pedida) && pedida >= 0 ? pedida : -1;
-      const marcaMenu = params.get('menu');
-      if (marcaMenu === '0' || marcaMenu === '1') {
-        lembrarMenu(marcaMenu === '1');
-        params.delete('menu');
-        try {
-          history.replaceState(history.state, '', `${location.pathname}${params.toString() ? '?' + params : ''}${location.hash}`);
-        } catch { /* ignora */ }
-      }
 
       // A partir daqui o endereço é o limpo; a retomada antiga já foi usada (ou não).
       limparEndereco();
@@ -305,7 +291,6 @@ export function criarDiretor() {
         else gravarRetomada(null);
       });
 
-      const comMenu = temMenu(conteudo);
       let comeco = Math.max(0, ORDEM.indexOf(cenaInicial));
       let frio = comeco > 0;
 
@@ -320,33 +305,14 @@ export function criarDiretor() {
         inv.liberar(BOLSA_LIVRE.has(`${cena}:${etapa}`));
         if (cena === 'final' && etapa === 'desdobrando') inv.esconderBotao();
         if (cena === 'final' && etapa === 'fim' && inv.itens.length) inv.mostrarBotao();
-        if (cena === 'menu' && etapa === 'referencias') inv.esconderBotao();
         if (cena === 'menu' && etapa === 'menu' && inv.itens.length) inv.mostrarBotao();
       });
-
-      // Abrir o site começa sempre do início, mesmo com o menu já visto.
-      const direto = false;
-      ctx.estado.direto = direto;
-
-      if (frio && ORDEM[comeco] !== 'menu' && comMenu && params.get('volta') === '1') {
-        try {
-          const { portao } = await carregar.menu();
-          await portao(ctx, ORDEM[comeco]);
-        } catch (erro) {
-          console.error('[carta] o portão falhou', erro);
-        }
-      }
 
       if (ORDEM[comeco] !== 'menu') document.documentElement.classList.remove('entra-noite');
 
       for (let i = comeco; i < ORDEM.length; i++) {
         const nome = ORDEM[i];
         if (PULAR[nome] && PULAR[nome](conteudo)) continue;
-        if (direto && nome !== 'menu' && !NA_ENTRADA.has(nome)) continue;
-        if (direto && nome === 'menu') {
-          semearBolsa(ctx, 'menu');
-          frio = true;
-        }
 
         diretor.cena = nome;
         etapaAtual = null;
@@ -391,7 +357,6 @@ export function criarDiretor() {
         if (ctx.mundo?.alameda?.pronta) await Promise.race([ctx.mundo.alameda.pronta, espera(2500)]);
       }
       diretor.etapa('entrando');
-      if (ctx.estado.direto) ctx.mundo.hora?.('noite', { duracao: 0 });
       ctx.mundo.ligar();
       await sairDaEntrada(ctx);
       ctx.musica.mostrarMini();

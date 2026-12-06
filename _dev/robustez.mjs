@@ -3,7 +3,7 @@
    ============================================================================
    Toques repetidos, giro do aparelho, aba oculta, perda de WebGL, parâmetros
    estranhos, recursos faltando, teclado, áudio, capítulo que não carrega,
-   content.js vazio, qualidade adaptativa, bolsa e menu do fim. Roda no
+   content.js vazio, qualidade adaptativa, bolsa e o céu do fim (caso menu). Roda no
    navegador de verdade (lib.mjs) e confere o histórico de etapas, os erros de
    console, o canvas e os estados do DOM.
 
@@ -23,7 +23,7 @@
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import {
-  abrir, RAIZ, lerConteudo, temEncontro, temCartas, temMenu, temContador, temResposta, senhaDoConteudo, etapasDoFinal,
+  abrir, RAIZ, lerConteudo, temEncontro, temCartas, temContador, senhaDoConteudo, etapasDoFinal,
 } from './lib.mjs';
 
 const CONTEUDO = lerConteudo();
@@ -31,13 +31,11 @@ const SENHA = senhaDoConteudo(CONTEUDO);
 // "Há senha" segue o diretor (só senha.codigo); a mestra é só a que o teste digita.
 const HA_SENHA = typeof CONTEUDO.senha?.codigo === 'string' && CONTEUDO.senha.codigo.trim() !== '';
 const ESPERADO = roteiroDe(CONTEUDO);
-const COM_MENU = temMenu(CONTEUDO);
 const ATE_FIM = ESPERADO.slice(0, ESPERADO.indexOf('final:fim') + 1);
 const PASTA = path.join(RAIZ, 'output', 'robustez');
 
 const falhas = [];
 const pausa = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const perto = (v, alvo, folga) => typeof v === 'number' && Math.abs(v - alvo) <= folga;
 const arred = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 
@@ -56,7 +54,7 @@ function roteiroDe(c) {
   if (temCartas(c)) com('cartas', ['pousando', 'escolhendo', 'assistindo', 'escolhendo', 'seguindo']);
   if (temEncontro(c)) com('encontro', ['chegando', 'planos', 'maos', 'carta']);
   com('final', etapasDoFinal(c));
-  if (temMenu(c)) com('menu', ['referencias', 'menu']);
+  com('menu', ['menu']);
   return r;
 }
 
@@ -201,14 +199,6 @@ async function sessao(rotulo, opcoes, fn) {
   }
 }
 
-async function tocarForca(s, seletor) {
-  // As etiquetas balançam o tempo todo: o Playwright esperaria para sempre elas pararem; force pula essa espera.
-  const alvo = s.page.locator(seletor).first();
-  await alvo.waitFor({ state: 'attached', timeout: 10000 });
-  if (s.perfil.toque) await alvo.tap({ force: true });
-  else await alvo.click({ force: true });
-}
-
 async function toqueDuplo(s, seletor) {
   const caixa = await s.page.locator(seletor).filter({ visible: true }).first().boundingBox();
   if (!caixa) throw new Error(`${seletor} não está na tela`);
@@ -278,9 +268,6 @@ async function agir(s, etapa, { curto = 6000 } = {}) {
       return;
     case 'fim':
       await tentar(() => s.acionar('[data-acao="menu-ir"]', curto));
-      return;
-    case 'referencias':
-      await tentar(() => s.acionar('[data-acao="menu-pular"]', curto));
       return;
     default:
   }
@@ -418,12 +405,9 @@ const casos = {
             await pausa(70);
           }
         })();
-        const fim = COM_MENU ? 'menu:menu' : 'final:fim';
+        const fim = 'menu:menu';
         try {
-          // Com menu, os toques param nas referências (o toque pularia os créditos).
-          await percorrer(s, fim, (passo) => {
-            if (passo === 'menu:referencias') tocando = false;
-          }, 60000);
+          await percorrer(s, fim, null, 60000);
         } finally {
           tocando = false;
           await laco;
@@ -888,443 +872,85 @@ const casos = {
     });
   },
 
-  /** 13. O menu do fim. Sem o bloco menu no content.js, só informa. */
+  /** 13. O céu do fim (a cena 'menu', que guardou o nome por contrato). */
   async menu() {
-    if (!COM_MENU) {
-      console.log('  info  menu: o content.js não tem o bloco menu; nada a verificar');
-      return;
-    }
-    // (a) O caminho do fim às referências e ao menu, nas três variantes.
-    for (const extra of [{}, { webgl: 0 }, { reduzido: 1 }]) await menuVariante(extra);
-    await menuLinkLimpo();
-    await menuSaudade();
-    await menuBilhetes();
-    await menuSemLista();
-    await menuToques();
-    await menuTamanhos();
-    await menuSemBloco();
+    for (const extra of [{}, { webgl: 0 }, { reduzido: 1 }]) await ceuVariante(extra);
+    await ceuFrio();
+    await ceuSemBloco();
   },
 };
 
 /* ---- o caso menu, por partes ------------------------------------------------ */
 
 const CAPITULO_POPPY = ['poppy:lendo', 'poppy:enrolando', 'poppy:guardando'];
-const MENU = CONTEUDO.menu || {};
-// As etiquetas esperadas: uma por parte que existe e tem nome (a regra de js/cenas/menu.js).
-const PARTES_MENU = ['inicio', 'poppy', 'yourname', 'mao', 'cartas', 'encontro', 'final']
-  .filter((c) => (c !== 'cartas' || temCartas(CONTEUDO)) && (c !== 'encontro' || temEncontro(CONTEUDO)) && texto(MENU.partes?.[c]));
-const RELIDAS = new Set(['poppy', 'yourname']);
-const NO_MENU = { rapido: 3, musica: 0 };
-// O menu já visto (marca): entra direto no varal, sem as referências.
-const MENU_VISTO = { cena: 'menu', vp: 'iphone-safari', params: { ...NO_MENU, menu: 1 } };
+const NO_CEU = { rapido: 3, musica: 0 };
 
-// Os versos das músicas, só para procurar no texto do menu. Nunca são impressos:
-// uma falha diz a faixa e o número do verso.
-const VERSOS = (Array.isArray(CONTEUDO.musica?.faixas) ? CONTEUDO.musica.faixas : []).flatMap((f, i) => {
-  const linhas = Array.isArray(f?.letra)
-    ? f.letra.map((x) => (typeof x === 'string' ? x : x?.texto || ''))
-    : String(f?.letra || '').split(/\r?\n/);
-  return linhas
-    .map((l, k) => ({ faixa: i + 1, verso: k + 1, texto: l.replace(/\[[^\]]*\]|<[^>]*>/g, '').replace(/\s+/g, ' ').trim().toLowerCase() }))
-    .filter((v) => v.texto.length >= 12);
-});
-
-const lerMarca = (page) => page.evaluate(() => {
-  try {
-    return localStorage.getItem('carta2312:menu');
-  } catch {
-    return null;
-  }
-});
-
-/** Quantos objetos o chão do menu deve ter com este content.js (a regra de js/cenas/menu.js). */
-function objetosDoChao(c, comBilhetes) {
-  const m = c.menu || {};
-  const ligado = (chave) => typeof m.rotulos?.[chave] !== 'string' || m.rotulos[chave].trim() !== '';
-  const voz = (Array.isArray(c.voz?.itens) ? c.voz.itens : []).some((i) => texto(i?.titulo) || texto(i?.arquivo));
-  const refs = (Array.isArray(m.referencias) ? m.referencias : []).some((r) => texto(r?.titulo) && (texto(r?.sobre) || texto(r?.dele)));
-  const faixas = (Array.isArray(c.musica?.faixas) ? c.musica.faixas : []).some((f) => texto(f?.titulo));
-  const amigos = !!texto(m.amigos) && (Array.isArray(c.cartasChao?.itens) ? c.cartasChao.itens : []).some((i) => texto(i?.nome));
-  const lista = refs || (faixas && !!texto(m.musicas?.titulo)) || amigos;
-  const reabrir = c.resposta?.rotulos?.reabrir;
-  const escrever = temResposta(c) && (typeof reabrir !== 'string' || reabrir.trim() !== '');
-  return [voz, lista && ligado('referencias'), escrever, comBilhetes && ligado('bilhetes')].filter(Boolean).length;
-}
-
-/** (a) Do fim às referências, o pulo, o menu assentado, a folha, a releitura, a recarga e o portão. */
-async function menuVariante(extra) {
-  const rotulo = `menu ${Object.keys(extra).length ? new URLSearchParams(extra) : 'sem parâmetro'}`;
-  await sessao(rotulo, { cena: 'final', vp: 'iphone-safari', params: { ...NO_MENU, ...extra } }, async (s) => {
-    const { page } = s;
-    await percorrer(s, 'menu:referencias', null, 90000, trecho(ESPERADO, 'final:carta-chegando'));
-    await pausa(1500);
-    const r = await page.evaluate((versos) => {
-      const vis = window.__vis;
-      const texto = (document.querySelector('#palco .menu')?.textContent || '').replace(/\s+/g, ' ').toLowerCase();
-      const focaveis = [...document.querySelectorAll('#palco .menu .menu-etiqueta')].filter((e) => {
-        e.focus({ preventScroll: true });
-        return document.activeElement === e;
-      }).length;
-      document.activeElement?.blur?.();
-      return {
-        bolsa: vis(document.querySelector('[data-acao="inventario"]')),
-        disco: vis(document.getElementById('mini')),
-        contador: vis(document.querySelector('.contador-rotulo')),
-        focaveis,
-        achados: versos.map((v, i) => (texto.includes(v) ? i : -1)).filter((i) => i >= 0),
-      };
-    }, VERSOS.map((v) => v.texto));
-    ok(!r.bolsa && !r.disco && !r.contador, `${rotulo}: nas referências, bolsa, disco e contador saem (bolsa ${r.bolsa}, disco ${r.disco}, contador ${r.contador})`);
-    ok(r.focaveis === 0, `${rotulo}: nas referências, as etiquetas ainda não recebem foco (${r.focaveis} receberam)`);
-    const achados = r.achados.slice(0, 3).map((i) => `faixa ${VERSOS[i].faixa}, verso ${VERSOS[i].verso}`).join('; ');
-    ok(!r.achados.length, `${rotulo}: nenhum verso das músicas no texto do menu${achados ? ` (achados: ${achados})` : ''}`);
-    ok((await lerMarca(page)) !== '1', `${rotulo}: a marca carta2312:menu ainda não é "1" nas referências`);
-    await foto(s, `menu-${rotulo.slice(5).replace(/[^a-z0-9]+/gi, '-')}-referencias`);
-
-    await s.acionar('[data-acao="menu-pular"]', 15000);
-    await s.esperarEtapa('menu:menu', 30000);
-    const marca = await lerMarca(page);
-    ok(marca === '1', `${rotulo}: a marca carta2312:menu vira "1" quando o menu assenta (${marca})`);
-    await pausa(3200);
-    const a = await page.evaluate(() => {
-      const vis = window.__vis;
-      const palco = document.getElementById('palco');
-      const u = new URL(location.href).searchParams;
-      const saudade = document.querySelector('#palco .menu [data-acao="menu-saudade"]');
-      return {
-        bolsa: vis(document.querySelector('[data-acao="inventario"]')),
-        disco: vis(document.getElementById('mini')),
-        contador: vis(document.querySelector('.contador-rotulo')),
-        creditos: [...document.querySelectorAll('.menu-cred')].some(vis),
-        pular: vis(document.querySelector('[data-acao="menu-pular"]')),
-        ordem: [...palco.children].filter((n) => n.matches('.menu, .depois')).map((n) => (n.matches('.menu') ? 'menu' : 'depois')).join(','),
-        partes: [...document.querySelectorAll('#palco .menu .menu-etiqueta')].map((e) => e.dataset.cena),
-        cena: u.get('cena'),
-        musica: u.get('musica'),
-        saudade: saudade ? { href: saudade.getAttribute('href') || '', target: saudade.target, rel: saudade.rel } : null,
-        links: [...document.querySelectorAll('#palco .menu a.menu-etiqueta')].map((e) => ({ cena: e.dataset.cena, href: e.href })),
-      };
-    });
-    ok(a.bolsa && a.disco, `${rotulo}: no menu, a bolsa e o disco voltam (bolsa ${a.bolsa}, disco ${a.disco})`);
-    if (temContador(CONTEUDO)) ok(a.contador, `${rotulo}: no menu, o contador aparece`);
-    ok(!a.creditos && !a.pular, `${rotulo}: sem créditos nem botão de pular (créditos ${a.creditos}, pular ${a.pular})`);
-    ok(a.ordem === 'menu,depois', `${rotulo}: ordem no palco menu,depois (${a.ordem || 'nada'})`);
-    ok(a.partes.join(',') === PARTES_MENU.join(','), `${rotulo}: uma etiqueta por parte (${a.partes.join(', ')})`);
-    ok(a.cena === null && a.musica === null, `${rotulo}: o endereço fica limpo, sem cena nem musica (cena=${a.cena}, musica=${a.musica})`);
-    if (a.saudade) {
-      ok(/^https:\/\/wa\.me\//.test(a.saudade.href) && a.saudade.target === '_blank' && /\bnoopener\b/.test(a.saudade.rel),
-        `${rotulo}: a pílula da saudade abre o WhatsApp em nova aba (_blank, noopener)`);
-    }
-    const certo = (l) => {
-      const u = new URL(l.href).searchParams;
-      return u.get('cena') === l.cena && u.has('musica') && u.get('volta') === '1' && u.get('rapido') === '3'
-        && (extra.webgl === 0 ? u.get('webgl') === '0' : !u.has('webgl'))
-        && (extra.reduzido === 1 ? u.get('reduzido') === '1' : !u.has('reduzido'));
-    };
-    const ruins = a.links.filter((l) => !certo(l));
-    ok(!ruins.length, `${rotulo}: cada etiqueta leva a ?cena=…&musica=…&volta=1&rapido=3${ruins.length ? ` (erradas: ${ruins.map((l) => l.cena).join(', ')})` : ''}`);
-    await foto(s, `menu-${rotulo.slice(5).replace(/[^a-z0-9]+/gi, '-')}-menu`);
-
-    // A folha das referências é um diálogo; o resto fica inerte; Esc fecha e o foco volta.
-    if (await page.locator('[data-acao="menu-referencias"]').count()) {
-      await tocarForca(s, '[data-acao="menu-referencias"]');
-      await esperar(page, () => !!document.querySelector('.menu-gaveta[data-aberto]'), null, 5000, 'a folha das referências não abriu');
-      await pausa(500);
-      const d = await page.evaluate(() => {
-        const f = document.querySelector('.menu-gaveta[data-aberto] [role="dialog"]');
-        return { dialogo: !!f && f.getAttribute('aria-modal') === 'true', inerte: !!document.querySelector('#palco .menu')?.inert };
-      });
-      ok(d.dialogo && d.inerte, `${rotulo}: a folha das referências é diálogo modal e o menu fica inerte (diálogo ${d.dialogo}, inerte ${d.inerte})`);
-      await page.keyboard.press('Escape');
-      await pausa(500);
-      const f = await page.evaluate(() => ({ fechada: !document.querySelector('.menu-gaveta[data-aberto]'), foco: document.activeElement?.dataset?.acao || '' }));
-      ok(f.fechada && f.foco === 'menu-referencias', `${rotulo}: Esc fecha a folha e o foco volta ao caderninho (fechada ${f.fechada}, foco ${f.foco || 'nada'})`);
-    }
-
-    // Reler poppy pela etiqueta: a etapa não muda e o foco volta à etiqueta.
-    if (a.partes.includes('poppy')) {
-      await tocarForca(s, '#palco .menu [data-acao="menu-parte"][data-cena="poppy"]');
-      await esperar(page, () => !!document.querySelector('#pergaminho[data-estado="aberto"]'), null, 20000, 'a etiqueta de poppy não abriu a releitura');
-      await pausa(900);
-      const durante = await s.estado();
-      await s.fecharDaBolsa();
-      await pausa(600);
-      const depois = await s.estado();
-      const foco = await page.evaluate(() => (document.activeElement?.matches?.('.menu-etiqueta') ? document.activeElement.dataset.cena : ''));
-      ok(durante.etapa === 'menu' && depois.etapa === 'menu' && foco === 'poppy',
-        `${rotulo}: reler poppy pela etiqueta não muda a etapa e o foco volta a ela (${durante.cena}:${durante.etapa} → ${depois.cena}:${depois.etapa}, foco ${foco || 'nada'})`);
-    }
-
-    // Recarregar na mão recomeça do início; ?cena=menu com a marca abre o menu sem as referências.
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await esperarBoot(page);
-    await pausa(800);
-    const recomeco = await page.evaluate(() => document.documentElement.dataset.cena);
-    ok(recomeco === 'senha' || recomeco === 'musica', `${rotulo}: recarregar na mão recomeça do início (${recomeco})`);
-    const volta = new URL(page.url());
-    volta.searchParams.set('cena', 'menu');
-    volta.searchParams.set('musica', '0');
-    await page.goto(volta.href, { waitUntil: 'domcontentloaded' });
-    await esperarBoot(page);
-    await s.esperarEtapa('menu:menu', 30000);
-    ok(!(await historico(s)).includes('menu:referencias'), `${rotulo}: ?cena=menu com a marca abre o menu, sem as referências`);
-
-    // O portão: a etiqueta de uma parte que não é capítulo recarrega com volta=1.
-    const parte = a.partes.includes('mao') ? 'mao' : a.partes.find((c) => !RELIDAS.has(c));
-    if (!parte) return;
-    await pausa(1500);
-    await tocarForca(s, `#palco .menu a[data-acao="menu-parte"][data-cena="${parte}"]`);
-    await page.waitForURL((u) => u.searchParams.get('cena') === parte && u.searchParams.get('volta') === '1', { timeout: 20000 });
-    await esperarBoot(page);
-    await esperar(page, () => document.documentElement.hasAttribute('data-portao') && !!document.querySelector('[data-acao="portao"]'), null, 20000, `o portão de ${parte} não apareceu`);
-    await pausa(600);
-    const p = await page.evaluate(() => {
-      const voltar = document.querySelector('[data-acao="portao-voltar"]');
-      const u = voltar ? new URL(voltar.href).searchParams : null;
-      return {
-        nome: document.querySelector('[data-acao="portao"]')?.getAttribute('aria-label') || '',
-        voltar: !!u && u.get('cena') === 'menu' && !u.has('volta'),
-        tocando: !!window.__carta.ctx.som?.estado?.tocando,
-      };
-    });
-    ok(p.nome.includes(texto(MENU.partes?.[parte])) && p.voltar && !p.tocando,
-      `${rotulo}: o portão de ${parte} tem o nome da parte, o link para o menu sem volta e a música parada (nome ${!!p.nome}, voltar ${p.voltar}, tocando ${p.tocando})`);
-    await foto(s, `menu-${rotulo.slice(5).replace(/[^a-z0-9]+/gi, '-')}-portao`);
-    await s.acionar('[data-acao="portao"]', 10000);
-    const saiu = await esperar(page, () => !document.documentElement.hasAttribute('data-portao') && !new URL(location.href).searchParams.has('volta'), null, 10000, '').then(() => true, () => false);
-    const comecou = await esperar(page, (c) => (window.__carta?.historico || []).some((h) => h.cena === c), parte, 15000, '').then(() => true, () => false);
-    const tocando = await esperar(page, () => !!window.__carta.ctx.som?.estado?.tocando, null, 10000, '').then(() => true, () => false);
-    ok(saiu && comecou && tocando, `${rotulo}: o toque no portão inicia ${parte}, tira volta do endereço e devolve a música (saiu ${saiu}, começou ${comecou}, música ${tocando})`);
-    const miniMenu = await s.acionar('[data-acao="mini"]', 10000)
-      .then(() => esperar(page, () => [...document.querySelectorAll('[data-acao="mini-menu"]')].some(window.__vis), null, 5000, ''))
-      .then(() => true, () => false);
-    ok(miniMenu, `${rotulo}: o painel do disco tem o link mini-menu`);
-  });
-}
-
-/** (b) Link limpo com a marca: começa do início mesmo assim; ?cena=menu&menu=0 traz as referências e apaga a marca. */
-async function menuLinkLimpo() {
-  await sessao('menu link limpo', { vp: 'iphone-safari', params: { ...NO_MENU, menu: 1 }, entrar: true }, async (s) => {
-    const { page } = s;
-    // Abrir o site começa sempre do início: mesmo com a marca, depois da música vem a carta.
-    for (let t = 0; t < 60000 && !(await historico(s)).some((p) => p.startsWith('inicio:')); t += 300) await pausa(300);
-    const h = await historico(s);
-    ok(h.some((p) => p.startsWith('inicio:')) && !h.some((p) => p.startsWith('menu:')), `menu link limpo: com a marca, da música vai à carta, não ao menu (${h.slice(-3).join(' → ')})`);
-
-    const u = new URL(s.endereco);
-    u.search = new URLSearchParams({ cena: 'menu', menu: '0', rapido: '3', musica: '0' }).toString();
-    await page.goto(u.href, { waitUntil: 'domcontentloaded' });
-    await esperarBoot(page);
-    await s.esperarEtapa('menu:referencias', 30000);
-    const marca = await lerMarca(page);
-    ok(marca !== '1', `menu link limpo: ?cena=menu&menu=0 mostra as referências e apaga a marca (${marca})`);
-  });
-}
-
-/** (c) A saudade em três versões: com número e mensagem, só com mensagem, sem os dois (o laço). */
-async function menuSaudade() {
-  const versoes = [
-    { nome: 'com mensagem', numero: '5500900000000', mensagem: 'Saudade de teste', href: 'https://wa.me/5500900000000?text=Saudade%20de%20teste' },
-    { nome: 'sem número', numero: '', mensagem: 'Saudade de teste', href: 'https://wa.me/?text=Saudade%20de%20teste' },
-    { nome: 'sem os dois', numero: '', mensagem: '', href: '' },
-  ];
-  for (const v of versoes) {
-    const codigo = `var c = window.CONTEUDO; c.resposta = c.resposta || { ativa: false }; c.resposta.whatsapp = ${JSON.stringify(v.numero)};
-      c.menu.saudade = Object.assign({}, c.menu.saudade, { rotulo: (c.menu.saudade && c.menu.saudade.rotulo) || 'Saudade', mensagem: ${JSON.stringify(v.mensagem)} });`;
-    await sessao(`menu saudade ${v.nome}`, { ...MENU_VISTO, preparar: mexerNoConteudo(codigo) }, async (s) => {
-      await s.esperarEtapa('menu:menu', 30000);
-      await pausa(1200);
-      const r = await s.page.evaluate(() => {
-        const a = document.querySelector('#palco .menu [data-acao="menu-saudade"]');
-        return { href: a ? a.getAttribute('href') || '' : '', laco: !!document.querySelector('#palco .menu .menu-ponta-laco') };
-      });
-      if (v.href) ok(r.href === v.href, `menu saudade ${v.nome}: href ${r.href || 'nenhum'} (esperado ${v.href})`);
-      else ok(!r.href && r.laco, `menu saudade ${v.nome}: sem link e com o laço (link ${r.href || 'nenhum'}, laço ${r.laco})`);
-    });
-  }
-}
-
-/** (d) Bilhetes com hoje=2026-12-23: um liberado abre e fecha; o fechado mostra a data; o sem título some. */
-async function menuBilhetes() {
-  const codigo = `window.CONTEUDO.menu.bilhetes = [
-    { titulo: 'Abra hoje', texto: 'Bilhete de teste, já liberado.', abre: '2026-12-01' },
-    { titulo: 'Abra depois', texto: 'Bilhete de teste, ainda fechado.', abre: '2027-01-10' },
-    { titulo: '', texto: 'Bilhete sem título: não aparece.' },
-  ];`;
-  const params = { ...MENU_VISTO.params, hoje: '2026-12-23' };
-  await sessao('menu bilhetes', { ...MENU_VISTO, params, preparar: mexerNoConteudo(codigo) }, async (s) => {
-    const { page } = s;
-    await s.esperarEtapa('menu:menu', 30000);
-    await pausa(1500);
-    const esperado = objetosDoChao(CONTEUDO, true);
-    const chao = await page.evaluate(() => ({
-      n: document.querySelectorAll('#palco .menu .menu-chao > li').length,
-      muitos: !!document.querySelector('#palco .menu .menu-chao[data-muitos]'),
-    }));
-    ok(chao.n === esperado && chao.muitos === chao.n > 3, `menu bilhetes: ${chao.n} objetos no chão (esperado ${esperado}; data-muitos ${chao.muitos})`);
-    await tocarForca(s, '[data-acao="menu-bilhetes"]');
-    await esperar(page, () => !!document.querySelector('.menu-gaveta[data-aberto]'), null, 5000, 'a folha dos bilhetes não abriu');
-    await pausa(500);
-    const n = await page.evaluate(() => document.querySelectorAll('.menu-gaveta[data-aberto] .menu-bilhete-item').length);
-    ok(n === 2, `menu bilhetes: dois itens na lista (${n})`);
-    await s.acionar('.menu-gaveta[data-aberto] [data-acao="menu-bilhete"]', 5000);
-    await pausa(400);
-    const b = await page.evaluate(() => {
-      const g = document.querySelector('.menu-gaveta[data-aberto]');
-      return {
-        texto: g?.querySelector('.menu-bilhete-texto:not([hidden])')?.textContent.trim() || '',
-        // O fechado é o título e "Abre em dd/mm/aaaa" (rotulos.bilheteFechado), sem classe própria para a data.
-        quando: g?.querySelector('.menu-bilhete-item[data-fechado]')?.textContent.replace(/\s+/g, ' ').trim() || '',
-      };
-    });
-    ok(b.texto === 'Bilhete de teste, já liberado.', `menu bilhetes: o liberado abre com o texto (${b.texto || 'nada'})`);
-    ok(/\b10\/01\/2027\b/.test(b.quando), `menu bilhetes: o fechado mostra a data em dd/mm/aaaa (${b.quando || 'nada'})`);
-    await foto(s, 'menu-bilhetes');
-  });
-}
-
-/** (e) Sem nada para listar: sem caderninho, com as partes. */
-async function menuSemLista() {
-  const codigo = 'var m = window.CONTEUDO.menu; m.referencias = []; m.musicas = {}; m.amigos = "";';
-  await sessao('menu sem lista', { ...MENU_VISTO, preparar: mexerNoConteudo(codigo) }, async (s) => {
-    await s.esperarEtapa('menu:menu', 30000);
-    await pausa(1200);
-    const r = await s.page.evaluate(() => ({
-      caderno: !!document.querySelector('[data-acao="menu-referencias"]'),
-      partes: [...document.querySelectorAll('#palco .menu .menu-etiqueta')].map((e) => e.dataset.cena),
-    }));
-    ok(!r.caderno && r.partes.join(',') === PARTES_MENU.join(','), `menu sem lista: sem caderninho e com as partes (caderninho ${r.caderno}; ${r.partes.join(', ')})`);
-  });
-}
-
-/** (f) Toques duplos, toque no fundo, Esc e a tela estreita de 214 × 373. */
-async function menuToques() {
-  await sessao('menu toques', MENU_VISTO, async (s) => {
-    const { page } = s;
-    await s.esperarEtapa('menu:menu', 30000);
-    await pausa(1500);
-    if (await page.locator('[data-acao="menu-referencias"]').count()) {
-      // Há uma gaveta por lista (referências e, com bilhetes, a dos bilhetes): o toque duplo não pode criar outra.
-      const antes = await page.evaluate(() => document.querySelectorAll('.menu-gaveta').length);
-      await toqueDuplo(s, '[data-acao="menu-referencias"]');
-      await pausa(700);
-      const g = await page.evaluate(() => {
-        const folha = document.querySelector('.menu-gaveta[data-aberto] .menu-folha');
-        return {
-          gavetas: document.querySelectorAll('.menu-gaveta').length,
-          abertas: document.querySelectorAll('.menu-gaveta[data-aberto]').length,
-          topo: folha ? folha.getBoundingClientRect().top : 0,
-        };
-      });
-      ok(g.gavetas <= Math.max(antes, 1) && g.abertas === 1, `menu toques: toque duplo no caderninho abre a folha uma vez (${antes} → ${g.gavetas} gaveta(s), ${g.abertas} aberta(s))`);
-      if (g.topo > 16) {
-        await s.tocar(page.viewportSize().width / 2, g.topo / 2);
-        await pausa(600);
-        ok(await page.evaluate(() => !document.querySelector('.menu-gaveta[data-aberto]')), 'menu toques: o toque no fundo fecha a folha');
-      } else {
-        console.log('  info  menu toques: a folha cobre a tela inteira; sem fundo para tocar');
-        await page.keyboard.press('Escape');
-        await pausa(600);
-      }
-    }
-    if (await page.locator('[data-acao="menu-voz"]').count()) {
-      await toqueDuplo(s, '[data-acao="menu-voz"]');
-      const abriu = await esperar(page, () => !!document.querySelector('#voz[data-aberto]'), null, 5000, '').then(() => true, () => false);
-      await pausa(600);
-      const segue = await page.evaluate(() => !!document.querySelector('#voz[data-aberto]'));
-      ok(abriu && segue, `menu toques: toque duplo na fita abre o cartão da voz (abriu ${abriu}, segue aberto ${segue})`);
-      await page.keyboard.press('Escape');
-      await pausa(600);
-      ok(await page.evaluate(() => !document.querySelector('#voz[data-aberto]')), 'menu toques: Esc fecha o cartão da voz');
-    }
-    await page.setViewportSize({ width: 214, height: 373 });
-    await pausa(900);
-    const lat = await page.evaluate(() => {
-      const L = innerWidth;
-      const fora = [...document.querySelectorAll('#palco .menu a[href], #palco .menu button')].filter(window.__vis)
-        .filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.left < -1 || r.right > L + 1;
-        }).map((e) => e.dataset.acao + (e.dataset.cena ? `:${e.dataset.cena}` : ''));
-      return { rola: document.documentElement.scrollWidth > L, fora };
-    });
-    ok(!lat.rola && !lat.fora.length, `menu toques: em 214×373 nada passa da lateral (rolagem ${lat.rola}${lat.fora.length ? `; fora: ${lat.fora.slice(0, 4).join(', ')}` : ''})`);
-    await foto(s, 'menu-214x373');
-  });
-}
-
-// Dentro da página: rolagem lateral, alvos pequenos, fora da tela, objetos do chão e sobreposição.
-function MEDIR_MENU() {
+/** O que o céu do fim deixa na tela. Roda na página. */
+function LER_CEU() {
   const vis = window.__vis;
-  const L = innerWidth;
-  const A = innerHeight;
-  const nome = (e) => e.dataset.acao + (e.dataset.cena ? `:${e.dataset.cena}` : '');
-  const alvos = [...document.querySelectorAll('#palco .menu a[href], #palco .menu button')].filter(vis)
-    .map((e) => ({ nome: nome(e), r: e.getBoundingClientRect() }));
-  const sobre = [];
-  for (let i = 0; i < alvos.length; i++) {
-    for (let j = i + 1; j < alvos.length; j++) {
-      const a = alvos[i].r;
-      const b = alvos[j].r;
-      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) sobre.push(`${alvos[i].nome}×${alvos[j].nome}`);
-    }
-  }
-  const frase = document.querySelector('#palco .menu .menu-saudade-frase');
+  const mundo = window.__carta?.ctx?.mundo;
+  const pontos = mundo?.ok ? mundo.cena.getObjectByName('yinyang') : null;
   return {
-    A,
-    rola: document.documentElement.scrollWidth > L,
-    pequenos: alvos.filter((a) => a.r.width < 44 || a.r.height < 44).map((a) => `${a.nome} ${Math.round(a.r.width)}×${Math.round(a.r.height)}`),
-    fora: alvos.filter((a) => a.r.left < -1 || a.r.top < -1 || a.r.right > L + 1 || a.r.bottom > A + 1).map((a) => a.nome),
-    coisas: [...document.querySelectorAll('#palco .menu .menu-coisa')].filter(vis).map((e) => e.getBoundingClientRect())
-      .filter((r) => r.width < 88 || r.height < 84).map((r) => `${Math.round(r.width)}×${Math.round(r.height)}`),
-    sobre,
-    frase: frase ? vis(frase) : null,
+    bolsa: vis(document.querySelector('[data-acao="inventario"]')),
+    disco: vis(document.getElementById('mini')),
+    contador: vis(document.querySelector('.contador-rotulo')),
+    pilula: !!document.querySelector('[data-acao="menu-ir"]'),
+    pena: !!document.querySelector('[data-acao="resposta-abrir"]'),
+    antigo: !!document.querySelector('.menu-etiqueta, .menu-chao, .menu-corda, [data-acao="menu-saudade"], [data-acao="mini-menu"]'),
+    comMundo: !!mundo?.ok,
+    pontos: !!pontos?.visible,
+    desenho: vis(document.querySelector('#palco .menu .menu-yinyang')),
+    hora: document.documentElement.dataset.hora,
   };
 }
 
-/** (g) Quatro tamanhos: sem rolagem lateral, alvos de 44 px, nada fora, chão de 88 × 84, sem sobreposição. */
-async function menuTamanhos() {
-  for (const [vp, largura, altura] of [['iphone-safari', 428, 746], ['iphone', 428, 926], ['celular', 375, 667], ['desktop', 1440, 900]]) {
-    const rotulo = `menu ${largura}×${altura}`;
-    await sessao(rotulo, { ...MENU_VISTO, vp }, async (s) => {
-      const tela = s.page.viewportSize();
-      if (tela.width !== largura || tela.height !== altura) await s.page.setViewportSize({ width: largura, height: altura });
-      await s.esperarEtapa('menu:menu', 30000);
-      await pausa(3000);
-      const m = await s.page.evaluate(MEDIR_MENU);
-      ok(!m.rola, `${rotulo}: sem rolagem lateral`);
-      ok(!m.pequenos.length, `${rotulo}: alvos com pelo menos 44 px${m.pequenos.length ? ` (${m.pequenos.slice(0, 4).join(', ')})` : ''}`);
-      ok(!m.fora.length, `${rotulo}: nada fora da tela${m.fora.length ? ` (${m.fora.slice(0, 4).join(', ')})` : ''}`);
-      ok(!m.coisas.length, `${rotulo}: objetos do chão com pelo menos 88×84${m.coisas.length ? ` (${m.coisas.join(', ')})` : ''}`);
-      ok(!m.sobre.length, `${rotulo}: sem sobreposição${m.sobre.length ? ` (${m.sobre.slice(0, 3).join(', ')})` : ''}`);
-      if (m.frase !== null) ok(m.frase === m.A >= 700, `${rotulo}: a frase da saudade ${m.A >= 700 ? 'aparece' : 'some abaixo de 700 px'} (visível ${m.frase})`);
-      await foto(s, `menu-${largura}x${altura}`);
-      semErro(s, rotulo);
-    });
-  }
+function conferirCeu(rotulo, a) {
+  ok(a.bolsa && a.disco, `${rotulo}: a bolsa e o disco voltam (bolsa ${a.bolsa}, disco ${a.disco})`);
+  if (temContador(CONTEUDO)) ok(a.contador, `${rotulo}: o contador aparece no alto`);
+  ok(!a.pilula && !a.pena && !a.antigo, `${rotulo}: sem a fileira do fim e sem nada do menu antigo (pílula ${a.pilula}, pena ${a.pena}, antigo ${a.antigo})`);
+  ok(a.comMundo ? a.pontos && !a.desenho : a.desenho, `${rotulo}: o yin-yang está no céu (3D ${a.comMundo}, pontos ${a.pontos}, SVG ${a.desenho})`);
+  ok(a.hora === 'noite', `${rotulo}: a hora é a noite (${a.hora})`);
 }
 
-/** (h) Sem o bloco menu: final:fim continua o fim, sem pílula, sem link no disco, com o reabrir da resposta. */
-async function menuSemBloco() {
-  const roteiro = etapasDoFinal(CONTEUDO).map((e) => `final:${e}`);
-  await sessao('menu sem bloco', { cena: 'final', vp: 'iphone-safari', params: NO_MENU, preparar: mexerNoConteudo('delete window.CONTEUDO.menu;') }, async (s) => {
-    const { page } = s;
-    await percorrer(s, 'final:fim', null, 90000, roteiro);
-    await pausa(3000);
+/** (a) Do fim ao céu pela pílula; a cena fica em menu:menu. */
+async function ceuVariante(extra) {
+  const rotulo = `céu ${Object.keys(extra).length ? new URLSearchParams(extra) : 'sem parâmetro'}`;
+  await sessao(rotulo, { cena: 'final', vp: 'iphone-safari', params: { ...NO_CEU, ...extra } }, async (s) => {
+    await percorrer(s, 'menu:menu', null, 90000, trecho(ESPERADO, 'final:carta-chegando'));
+    await pausa(5000);
+    conferirCeu(rotulo, await s.page.evaluate(LER_CEU));
+    // Um toque no céu (a onda) e um arrasto (a desintegração) não quebram nada.
+    await s.page.mouse.click(214, 250);
+    await s.page.mouse.move(180, 220);
+    await s.page.mouse.move(250, 280, { steps: 6 });
+    await pausa(800);
     const e = await s.estado();
-    const r = await page.evaluate(() => ({
-      menu: !!document.querySelector('#palco .menu'),
-      saudade: !!document.querySelector('[data-acao="menu-saudade"]'),
-      ir: !!document.querySelector('[data-acao="menu-ir"]'),
-      reabrir: window.__vis(document.querySelector('[data-acao="resposta-abrir"]')),
-    }));
-    ok(`${e.cena}:${e.etapa}` === 'final:fim' && !r.menu, `menu sem bloco: final:fim continua o fim (${e.cena}:${e.etapa}, menu ${r.menu})`);
-    ok(!r.ir && !r.saudade, `menu sem bloco: sem a pílula do menu nem a da saudade (menu-ir ${r.ir}, saudade ${r.saudade})`);
-    if (temResposta(CONTEUDO)) ok(r.reabrir, 'menu sem bloco: com o botão de reabrir a resposta');
-    await s.acionar('[data-acao="mini"]', 8000).catch(() => {});
-    await pausa(600);
-    ok(await page.evaluate(() => !document.querySelector('[data-acao="mini-menu"]')), 'menu sem bloco: sem o link do menu no disco');
-    semErro(s, 'menu sem bloco');
+    ok(`${e.cena}:${e.etapa}` === 'menu:menu', `${rotulo}: depois dos toques a cena segue em menu:menu (${e.cena}:${e.etapa})`);
+    await foto(s, `ceu-${rotulo.slice(4).replace(/[^a-z0-9]+/gi, '-')}`);
+    semErro(s, rotulo);
+  });
+}
+
+/** (b) A entrada fria: ?cena=menu monta o contador e o céu sem passar pelo fim. */
+async function ceuFrio() {
+  await sessao('céu frio', { cena: 'menu', vp: 'iphone-safari', params: NO_CEU }, async (s) => {
+    await s.esperarEtapa('menu:menu', 30000);
+    await pausa(5000);
+    conferirCeu('céu frio', await s.page.evaluate(LER_CEU));
+    semErro(s, 'céu frio');
+  });
+}
+
+/** (c) Sem o bloco menu no content.js: a pílula aparece do mesmo jeito e leva ao céu. */
+async function ceuSemBloco() {
+  await sessao('céu sem bloco', { cena: 'final', vp: 'iphone-safari', params: NO_CEU, preparar: mexerNoConteudo('delete window.CONTEUDO.menu;') }, async (s) => {
+    await percorrer(s, 'final:fim', null, 90000, etapasDoFinal(CONTEUDO).map((e) => `final:${e}`));
+    await pausa(3000);
+    const nome = await s.page.evaluate(() => document.querySelector('[data-acao="menu-ir"]')?.textContent.trim() || '');
+    ok(nome === 'Continuar', `céu sem bloco: a pílula aparece com o rótulo padrão (${nome || 'nenhuma'})`);
+    await s.acionar('[data-acao="menu-ir"]', 8000);
+    await s.esperarEtapa('menu:menu', 30000);
+    semErro(s, 'céu sem bloco');
   });
 }
 

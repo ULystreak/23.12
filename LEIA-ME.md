@@ -91,12 +91,10 @@ ffmpeg -i original.mov -vf "scale=w=1280:h=1280:force_original_aspect_ratio=decr
 - `voz`: os seus áudios. Ponha .mp3 ou .m4a em `assets/audio/` e escreva o caminho em `arquivo` (áudio do WhatsApp, .ogg/.opus, não toca no iPhone: converta). Enquanto `arquivo` estiver vazio, aparece "[áudio 1 vem aqui]". A fita "A minha voz" fica na bolsa; cada áudio tem tocar, pausar, o fio para ir e voltar e o botão de baixar (no iPhone vai para o app Arquivos, pasta Downloads).
 - `abertura.vozArquivo`: a sua voz dizendo a primeira frase (2 a 4 segundos), tocando uma vez, baixinho, por cima da música.
 
-## 8. O menu do fim
-- Depois da última carta, "Continuar" leva ao menu: o fio desce com uma etiqueta por parte (`menu.partes`; texto vazio tira a etiqueta), o botão "Sempre que sentir saudade" na ponta (`menu.saudade`; abre o WhatsApp dela na conversa com você), e no chão a sua voz, as referências e a folha de escrever de volta.
-- Na primeira vez as referências (`menu.referencias`, entre `menu.abertura` e `menu.fecho`) passam amarradas no fio, como os créditos de um filme; um toque pula. Depois ficam no caderninho do chão, junto com o cartão das músicas (`menu.musicas`) e o dos amigos (`menu.amigos`).
-- Bilhetes "Abra quando..." (`menu.bilhetes`): com a lista vazia o montinho nem aparece. Com data em `abre` ('AAAA-MM-DD'), o bilhete fica fechado até o dia ("Abre em 23/12/2027"). A data só segura a surpresa dentro do site: quem abrir o arquivo lê o texto antes.
-- "A carta do jogo" e "A carta do filme" reabrem por cima do menu, sem parar a música. As outras etiquetas recarregam a página, e o som volta com um toque dela ("Toque para começar").
-- O aparelho dela lembra que ela chegou ao menu: dali em diante, o link limpo faz senha, música e menu.
+## 8. O céu do fim
+- Depois da última carta, "Continuar" leva ao céu: a folha vai embora, o contador fica pequeno no alto e o céu preto fica com os meteoros que se partem e com um yin-yang de partículas, feito holograma. O dedo dela desmancha as partículas por onde passa e elas voltam sozinhas; um toque parado solta uma onda.
+- O rótulo da pílula é `menu.rotulos.continuar` (sem ele, "Continuar"). O resto do bloco `menu` do content.js não é mais usado e pode ser apagado.
+- A bolsa continua lá, com as cartas e a sua voz.
 
 ## 9. Para testar uma parte só
 Abra o site com um destes finais no endereço (os atalhos de `inicio` em diante pulam a senha):
@@ -115,8 +113,7 @@ Abra o site com um destes finais no endereço (os atalhos de `inicio` em diante 
 | `?cena=final` | a última carta |
 | `?cena=final&voz=abrir` | a última carta com o cartão da voz já aberto |
 | `?cena=final&hoje=2026-12-23` | finge que hoje é 23/12 (contador) |
-| `?cena=menu` | o menu do fim |
-| `?cena=menu&menu=0` | esquece neste aparelho que ela já chegou ao menu |
+| `?cena=menu` | o céu do fim (o yin-yang e os meteoros) |
 
 Combine com `&rapido=4` (tudo 4 vezes mais rápido), `&webgl=0` (a versão leve) ou `&reduzido=1` (a versão calma).
 

@@ -20,7 +20,7 @@
    ========================================================================== */
 
 import {
-  abrir, lerConteudo, senhaDoConteudo, temCartas, temEncontro, temMenu,
+  abrir, lerConteudo, senhaDoConteudo, temCartas, temEncontro,
   etapasDoFinal, videosDeTeste, injetarVideos, ERRO_ESPERADO, VIEWPORTS, contarCartas,
 } from './lib.mjs';
 
@@ -40,7 +40,7 @@ const ROTEIRO = {
   // "assistindo" entra no histórico a cada carta aberta, não no roteiro.
   cartas: ['pousando', 'escolhendo', 'seguindo'],
   encontro: ['chegando', 'planos', 'maos', 'carta'],
-  menu: ['referencias', 'menu'],
+  menu: ['menu'],
 };
 
 // Ms de espera antes da foto, em tempo de cena (divididos por --rapido, salvo PARADAS).
@@ -50,7 +50,7 @@ const ASSENTAR = {
   'mao-espera': 900, desdobrando: 1300, escrevendo: 3200, fim: 2600, contador: 7000, resposta: 1800,
   escolhendo: 1500, chegando: 900, planos: 2600, maos: 2600, carta: 1500, senha: 900,
   'senha-certa': 500, entrando: 900, guardando: 900, correndo: 2600, pousando: 900,
-  seguindo: 500, referencias: 9000, menu: 3200,
+  seguindo: 500, menu: 5000,
 };
 const ASSENTAR_PADRAO = 600;
 // Etapas em que a carta fica parada esperando: aqui o tempo de assentar é real (não acelera).
@@ -113,7 +113,6 @@ function ordemDoConteudo(conteudo) {
     if (cena === 'senha') return haSenha;
     if (cena === 'cartas') return temCartas(conteudo);
     if (cena === 'encontro') return temEncontro(conteudo);
-    if (cena === 'menu') return temMenu(conteudo);
     return true;
   });
 }
@@ -425,7 +424,7 @@ async function principal() {
   } else {
     execucoes = (op.cena || ordem).map((cena) => {
       if (!ORDEM.includes(cena)) throw new Error(`cena desconhecida: ${cena} (use ${ORDEM.join(', ')})`);
-      if (!ordem.includes(cena)) throw new Error(`a cena ${cena} não existe com este content.js (sem senha, sem cartas com nome, sem quadros do encontro ou sem o bloco menu)`);
+      if (!ordem.includes(cena)) throw new Error(`a cena ${cena} não existe com este content.js (sem senha, sem cartas com nome, ou sem quadros do encontro)`);
       return { cenas: [cena], rotulo: cena };
     });
   }

@@ -8,8 +8,7 @@
    maior e acesa. Ela toca na capa da frente para ouvir e em "Continuar" para
    seguir. Tem de ficar bom com uma faixa só e com várias.
    No Continuar, o disco voa até o canto e vira o mini (#mini): um disco que
-   gira enquanto a música toca, com tocar/pausar, a lista, o volume e o elo
-   "Voltar ao menu". O mini veste a pele do capítulo (data-pele), recolhe
+   gira enquanto a música toca, com tocar/pausar, a lista e o volume. O mini veste a pele do capítulo (data-pele), recolhe
    enquanto ela rola uma folha e some onde a carta pede o papel inteiro.
 
    Faixa cujo arquivo não existe (HEAD 404/410) ou que não toca
@@ -21,8 +20,7 @@
         → { escolher(folha), mostrarMini(), esconderMini() }
    ========================================================================== */
 
-import { el, svg, espera, quadro, semente, clamp, debounce, menuLembrado, enderecoDaCena } from './nucleo/util.js';
-import { temMenu } from './nucleo/diretor.js';
+import { el, svg, espera, quadro, semente, clamp, debounce } from './nucleo/util.js';
 import { curvas, revelarPalavras, comoPromise } from './nucleo/movimento.js';
 
 const PERIODO_GIRO = 9000; // ms por volta do disco
@@ -42,7 +40,6 @@ const AMOSTRAS = [[0.5, 0.5], [0.1, 0.15], [0.9, 0.15], [0.1, 0.9], [0.9, 0.9], 
 const TOCAVEL = 'a, button, input, textarea, select, label, [role="button"], [tabindex]';
 const FIGURA = 'img, picture, video, canvas, svg, figure';
 const temTexto = (no) => [...no.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue.trim());
-const VOLTAR = 'Voltar ao menu'; // o padrão de menu.rotulos.voltar
 
 // Os padrões são os textos do content.js: rótulo vazio nunca deixa botão sem nome.
 const ROTULOS = {
@@ -1134,27 +1131,12 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     const volume = el('div', 'mini-volume', [svg(ICONE_VOLUME), el('span', { class: 'mini-volume-fio', 'aria-hidden': 'true' }), controle]);
     const porcento = (v) => `${Math.round(clamp(Number(v) || 0) * 100)}%`;
 
-    // O elo do menu só existe com o bloco menu, e só aparece depois que ela já chegou lá.
-    const elo = temMenu(conteudo)
-      ? el('a', {
-        class: 'mini-menu',
-        'data-acao': 'mini-menu',
-        href: enderecoDaCena('menu', {}, som),
-        hidden: !menuLembrado(),
-      }, el('span', null, limpo(conteudo.menu.rotulos?.voltar) || VOLTAR))
-      : null;
-    const acertarElo = () => {
-      if (!elo) return;
-      elo.href = enderecoDaCena('menu', {}, som); // leva a faixa que toca agora
-      elo.hidden = !menuLembrado();
-    };
-
     const painel = el('div', {
       class: 'mini-painel',
       id: 'mini-painel',
       role: 'group',
       'aria-label': rotulo('abrir'),
-    }, [agora, lista, volume, elo]);
+    }, [agora, lista, volume]);
 
     mini.textContent = '';
     mini.setAttribute('aria-label', rotulo('abrir'));
@@ -1175,7 +1157,6 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       botao.setAttribute('aria-expanded', String(sim));
       if (sim) {
         recolher(false);
-        acertarElo();
         return;
       }
       // O painel some com visibility: o foco que estava nele volta ao disco.
@@ -1299,7 +1280,6 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       som?.volume?.(p * p);
       controle.setAttribute('aria-valuetext', porcento(p * p));
     });
-    elo?.addEventListener('click', acertarElo);
 
     document.addEventListener('pointerdown', (e) => {
       if (aberto && !mini.contains(e.target)) abrir(false);

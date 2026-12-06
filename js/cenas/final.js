@@ -6,8 +6,8 @@
    entrada direta), e ela voa da mão dele até ela. 2) A carta abre e o papel
    vira a folha de js/mundo/folha.js, que desdobra e recebe a frase, letra por
    letra; depois o fio repousa no canto. 3) O contador e a resposta dela
-   (js/cenas/resposta.js). 4) O estado final, sem "fim" escrito; com o bloco
-   menu, a pílula leva à cena menu.
+   (js/cenas/resposta.js). 4) O estado final, sem "fim" escrito; a pílula
+   leva ao céu do fim (a cena menu).
 
    Sem WebGL: ele é a figura pintada .ele-leve, parada atrás da carta, e o fio
    do caminho é um traço SVG (criarFioLeve). ?frase= troca a frase (só teste).
@@ -18,7 +18,6 @@
 
 import { espera, compilarComPrazo, clamp, lerp, el, svg } from '../nucleo/util.js';
 import { curvas, comoPromise, revelarPalavras, ocultarPalavras } from '../nucleo/movimento.js';
-import { temMenu } from '../nucleo/diretor.js';
 import { cenaCarta, poseParada } from './carta.js';
 import { criarDepois } from './resposta.js';
 import { criarFio } from '../mundo/fio.js';
@@ -187,7 +186,7 @@ export async function cenaFinal(ctx, { frio = false } = {}) {
     });
 
   // O fio do caminho se solta com o laço e some. estado.fio fica zerado: o
-  // seguidor de mao.js larga o fio e o menu não acha nada para descartar.
+  // seguidor de mao.js larga o fio e o céu do fim não acha nada para descartar.
   const fio = estado.fio;
   estado.fio = null;
   if (fio) soltarFio(gsap, fio, calmo);
@@ -225,7 +224,7 @@ export async function cenaFinal(ctx, { frio = false } = {}) {
 
   /* ---- contador, resposta e o estado final ------------------------------------ */
   const depois = criarDepois(ctx);
-  estado.depois = depois; // o menu reaproveita o contador
+  estado.depois = depois; // o céu do fim reaproveita o contador
   if (depois.temContador) {
     await espera(calmo ? 300 : 1400);
     diretor.etapa('contador');
@@ -242,7 +241,6 @@ export async function cenaFinal(ctx, { frio = false } = {}) {
   if (depois.temContador || depois.temResposta) folha?.recuar();
   musica?.mostrarMini?.();
 
-  if (!temMenu(conteudo)) await new Promise(() => {}); // sem menu, a cena fica com as pétalas
   await depois.seguir;
   if (reserva) ocultarPalavras(reserva).then(() => reserva.remove());
 }

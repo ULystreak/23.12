@@ -434,8 +434,6 @@
 
 @media (max-width: 380px) {
   .depois-reabrir[data-so="pena"] { left: calc(var(--seguro-esq) + 12px); }
-  /* Sem menu, a pílula fica no meio do que sobra à esquerda da bolsa. */
-  .depois-reabrir:not([data-so]) { left: calc((100% - 88px) / 2); }
   .depois-ir {
     left: calc(50% - 6px);
     padding: 0 16px;

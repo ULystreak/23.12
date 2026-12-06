@@ -11,7 +11,7 @@ A lista de exports e ganchos foi gerada do código; ao mudar um export, atualize
 `{ webgl, nivel ('alto'|'medio'|'baixo'), reduzido, toque, ios, dprMax (2 / 1,5 / 1), rapido (0,1 a 60), android, mudo, forcado, params }`. Marca `<html>` com `reduzido`, `sem-webgl` e `data-nivel`.
 
 ## Parâmetros de URL
-`cena` (com o apelido `segredos` → `cartas`), `rapido`, `nivel`, `webgl=0`, `reduzido=1|0`, `mudo=1`, `musica=N`, `hoje=AAAA-MM-DD`, `voz=1|abrir|0`, `frase=…`, `menu=0|1`, `volta=1`. Sobrevivem à troca de cena (`enderecoDaCena`): rapido, nivel, webgl, reduzido, mudo.
+`cena` (com o apelido `segredos` → `cartas`), `rapido`, `nivel`, `webgl=0`, `reduzido=1|0`, `mudo=1`, `musica=N`, `hoje=AAAA-MM-DD`, `voz=1|abrir|0`, `frase=…`. Sobrevivem à troca de cena (`enderecoDaCena`): rapido, nivel, webgl, reduzido, mudo.
 
 ## Exports por arquivo
 - **js/capitulos/poppy.js**: `capitulo`
@@ -37,7 +37,8 @@ A lista de exports e ganchos foi gerada do código; ao mudar um export, atualize
 - **js/cenas/encontro.js**: `prepararEncontro(ctx)`, `cenaEncontro(ctx, { frio = false } = {})` (async)
 - **js/cenas/final.js**: `entregaNaMao(ctx)`, `cenaFinal(ctx, { frio = false } = {})` (async)
 - **js/cenas/mao.js**: `cenaMao(ctx, { frio } = {})` (async)
-- **js/cenas/menu.js**: `portao(ctx, cena)`, `cenaMenu(ctx, { frio = false } = {})` (async)
+- **js/cenas/menu.js** (o céu do fim): `cenaMenu(ctx, { frio = false } = {})` (async)
+- **js/mundo/yinyang.js**: `criarYinYang(mundo, amb)`
 - **js/cenas/resposta.js**: `diasDeVida(nascimento, hoje = new Date()`, `criarDepois(ctx)`
 - **js/cenas/senha.js**: `cenaSenha(ctx)` (async), `sairDaEntrada(ctx)` (async)
 - **js/inventario.js**: `FITA_PEQUENA`, `criarInventario({ conteudo, amb, som, raiz })`
@@ -56,10 +57,10 @@ A lista de exports e ganchos foi gerada do código; ao mudar um export, atualize
 - **js/mundo/toque.js**: `ligarToque({ mundo, inventario, pergaminho })`
 - **js/musica.js**: `criarMusica({ conteudo, som, amb, recursos, mini })`
 - **js/nucleo/ambiente.js**: `detectarAmbiente()`, `baixarNivel(amb)`
-- **js/nucleo/diretor.js**: `ORDEM`, `temSenha(conteudo)`, `cartasDoChao(conteudo)`, `temCartas(conteudo)`, `temEncontro(conteudo)`, `temMenu(conteudo)`, `voltarAoMundo(ctx)`, `criarDiretor()`
+- **js/nucleo/diretor.js**: `ORDEM`, `temSenha(conteudo)`, `cartasDoChao(conteudo)`, `temCartas(conteudo)`, `temEncontro(conteudo)`, `voltarAoMundo(ctx)`, `criarDiretor()`
 - **js/nucleo/movimento.js**: `curvas`, `iniciarMovimento(ambiente)`, `comoPromise(animacao)`, `revelarPalavras(elemento, texto, opcoes = {})`, `ocultarPalavras(elemento, opcoes = {})`
 - **js/nucleo/recursos.js**: `criarRecursos(conteudo)`
-- **js/nucleo/util.js**: `configurarTempo(rapido)`, `espera(ms)`, `quadro()`, `clamp(v, min = 0, max = 1)`, `lerp(a, b, t)`, `suave(t)`, `amortecer(atual, alvo, lambda, dt)`, `semente(s = 1)`, `debounce(fn, ms = 150)`, `el(tag, attrs, filhos)`, `svg(marcacao)`, `vibrar(amb)`, `compilarComPrazo(mundo, objs, ms = 1200)`, `carregarImagem(endereco)`, `pxParaNdc(x, y, largura = innerWidth, altura = innerHeight)`, `vetorLeve(x = 0, y = 0, z = 0)`, `objetoLeve()`, `menuLembrado()`, `lembrarMenu(sim = true)`, `enderecoDaCena(cena, extra = {}, som = null)`
+- **js/nucleo/util.js**: `configurarTempo(rapido)`, `espera(ms)`, `quadro()`, `clamp(v, min = 0, max = 1)`, `lerp(a, b, t)`, `suave(t)`, `amortecer(atual, alvo, lambda, dt)`, `semente(s = 1)`, `debounce(fn, ms = 150)`, `el(tag, attrs, filhos)`, `svg(marcacao)`, `vibrar(amb)`, `compilarComPrazo(mundo, objs, ms = 1200)`, `carregarImagem(endereco)`, `pxParaNdc(x, y, largura = innerWidth, altura = innerHeight)`, `vetorLeve(x = 0, y = 0, z = 0)`, `objetoLeve()`, `enderecoDaCena(cena, extra = {}, som = null)`
 - **js/pergaminho.js**: `criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos })`
 - **js/som.js**: `criarSom(conteudo, amb)`
 - **js/voz.js**: `criarVoz(ctx)`
@@ -75,21 +76,9 @@ A lista de exports e ganchos foi gerada do código; ao mudar um export, atualize
 - `inventario`
 - `inventario-fechar`
 - `inventario-item`
-- `menu-bilhete`
-- `menu-bilhetes`
-- `menu-escrever`
-- `menu-fechar`
 - `menu-ir`
-- `menu-parte`
-- `menu-pular`
-- `menu-referencias`
-- `menu-saudade`
-- `menu-voz`
 - `mini`
 - `mini-alternar`
-- `mini-menu`
-- `portao`
-- `portao-voltar`
 - `resposta-abrir`
 - `resposta-compartilhar`
 - `resposta-enviar`
@@ -105,12 +94,11 @@ A lista de exports e ganchos foi gerada do código; ao mudar um export, atualize
 
 ## Chaves do armazenamento do aparelho
 - `carta2312:chao`
-- `carta2312:menu`
 - `carta2312:resposta`
 - `carta2312:voz`
 
 ## Etapas publicadas (diretor.etapa)
-assistindo, carta, carta-abrindo, carta-chegando, carta-espera, chegando, contador, correndo, desdobrando, desenrolando, enrolando, entrando, escolhendo, escrevendo, fim, frases, guardando, lendo, mao-espera, maos, menu, musica, olha, papel, planos, pousando, referencias, resposta, seguindo, senha, senha-certa
+assistindo, carta, carta-abrindo, carta-chegando, carta-espera, chegando, contador, correndo, desdobrando, desenrolando, enrolando, entrando, escolhendo, escrevendo, fim, frases, guardando, lendo, mao-espera, maos, menu, musica, olha, papel, planos, pousando, resposta, seguindo, senha, senha-certa
 , caminhada (publicada por variável em carta.js)
 
 ## DOM fixo (index.html)

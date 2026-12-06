@@ -320,11 +320,6 @@ export function etapasDoFinal(conteudo = lerConteudo()) {
   ];
 }
 
-export function temMenu(conteudo) {
-  const m = conteudo?.menu;
-  return !!m && typeof m === 'object' && !Array.isArray(m);
-}
-
 /** Os .mp4 da pasta, em ordem, com o caminho a partir da raiz (a pasta precisa estar dentro dela). */
 export function videosDeTeste(pasta, { falho = false } = {}) {
   const absoluta = existsSync(path.resolve(pasta)) ? path.resolve(pasta) : path.resolve(RAIZ, pasta);

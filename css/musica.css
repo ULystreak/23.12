@@ -1072,39 +1072,6 @@ html:not(.sem-entrada) #mini { z-index: 62; }
   border-radius: 22px;
 }
 
-/* ---- O elo "Voltar ao menu" (só depois que ela chegou ao menu) ------------------------------- */
-.mini-menu {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 2px;
-  border-top: 1px solid var(--mini-sep);
-  color: currentColor;
-  font-family: var(--mini-fonte);
-  font-weight: 600;
-  font-size: 0.9375rem;
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  transition: transform var(--dur-mola) var(--mola);
-}
-/* O sublinhado de luz, como os botões do mundo. */
-.mini-menu > span {
-  padding: 2px 2px 4px;
-  background: linear-gradient(90deg, var(--mini-marca), var(--mini-linha)) left bottom / 100% 1px no-repeat;
-}
-.mini-menu:active {
-  transform: scale(0.96);
-  transition-duration: var(--dur-toque);
-  transition-timing-function: var(--curva-ui);
-}
-.mini-menu:focus-visible {
-  outline: 2px solid var(--mini-foco);
-  outline-offset: -4px;
-  border-radius: var(--raio-p);
-}
-html[data-cena="menu"] .mini-menu { display: none; }
-
 /* ---- A versão calma ------------------------------------------------------------------------- */
 /* As posições finais são as mesmas; só não há caminho entre elas. A luz ainda
    respira por opacidade; o que muda de tamanho fica parado. */

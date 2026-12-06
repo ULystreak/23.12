@@ -218,7 +218,7 @@ export async function criarMundo(opcoes) {
   // Só o texto vazio desliga a alameda; sem a chave, ela fica.
   const enderecoFundo = window.CONTEUDO?.pagina?.fundo;
   const comAlameda = enderecoFundo === undefined || (typeof enderecoFundo === 'string' && enderecoFundo.trim() !== '');
-  // Entrada noturna (?volta=1, ?cena=menu): o canvas fica invisível desde o
+  // Entrada noturna (?cena=menu): o canvas fica invisível desde o
   // primeiro desenho e dissolve sobre a página escura quando a alameda fica
   // pronta, sem clarão.
   const noturna = comAlameda && raiz.classList.contains('entra-noite');
@@ -649,6 +649,7 @@ export async function criarMundo(opcoes) {
     petalas: null,
     fundo,
     alameda: null,
+    meteoros: null,
   };
 
   aplicarTamanho(true);
@@ -721,6 +722,7 @@ export async function criarMundo(opcoes) {
   let meteoros = null;
   try {
     meteoros = criarMeteoros(mundo, amb);
+    mundo.meteoros = meteoros; // o céu do fim pede a chuva cheia
     mundo.aoQuadro(meteoros.atualizar);
   } catch (erro) {
     console.error('[carta] os meteoros não nasceram', erro);

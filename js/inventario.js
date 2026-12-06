@@ -16,7 +16,7 @@ const TINTA = '#2a1b22';
 // computador); a folga garante que a folha nunca some antes de terminar de descer.
 const SAIDA_MS = 240;
 
-/** A fita cassete pequena, com o coração no rótulo (92 × 60). Também usada no chão do menu. */
+/** A fita cassete pequena, com o coração no rótulo (92 × 60). */
 export const FITA_PEQUENA = `<svg viewBox="0 0 92 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <rect x="1.2" y="1.2" width="89.6" height="57.6" rx="6" fill="#18204a" stroke="#e9c27a" stroke-width="1.6"/>
   <rect x="8" y="6" width="76" height="33" rx="3.2" fill="#f1e2c4" stroke="${TINTA}" stroke-opacity="0.45"/>

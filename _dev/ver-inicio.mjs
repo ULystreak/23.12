@@ -1,6 +1,6 @@
 /* VER-INICIO: abrir o site começa sempre do início.
-   Confere: 1) com a marca do menu já gravada, o link limpo vai da música para a
-   carta (inicio), não para o menu; 2) o endereço nunca guarda ?cena=; 3) recarregar
+   Confere: 1) o link limpo vai da música para a carta (inicio), não para o
+   céu do fim (a cena menu); 2) o endereço nunca guarda ?cena=; 3) recarregar
    na mão, no meio da carta, volta à senha; 4) a aba que ficou escondida e foi
    recarregada (iPhone descartando a aba) volta para onde ela estava.
    Uso: node _dev/ver-inicio.mjs   (sai com 0 se tudo certo) */
@@ -11,10 +11,10 @@ const conferir = (nome, cond) => { console.log(`${cond ? 'ok ' : 'FALHOU'} ${nom
 const cena = (page) => page.evaluate(() => document.documentElement.dataset.cena);
 const ate = async (page, alvo, ms = 40000) => { for (let t = 0; t < ms && (await cena(page)) !== alvo; t += 250) await pausa(250); return (await cena(page)) === alvo; };
 
-// 1 e 2: marca do menu gravada, link limpo, entrando pela senha.
-let s = await abrir({ vp: 'iphone-safari', params: { rapido: 6, mudo: 1, menu: 1 }, entrar: true });
-conferir('com o menu já visto, depois da música vem a carta (inicio)', await ate(s.page, 'inicio'));
-conferir('o menu não apareceu', !(await s.page.evaluate(() => window.__carta.historico.some((p) => String(p).startsWith('menu')))));
+// 1 e 2: link limpo, entrando pela senha.
+let s = await abrir({ vp: 'iphone-safari', params: { rapido: 6, mudo: 1 }, entrar: true });
+conferir('depois da música vem a carta (inicio)', await ate(s.page, 'inicio'));
+conferir('a cena menu não apareceu', !(await s.page.evaluate(() => window.__carta.historico.some((p) => p.cena === 'menu'))));
 conferir(`o endereço não guarda ?cena= (${new URL(s.page.url()).search})`, !new URL(s.page.url()).searchParams.has('cena'));
 await s.fechar();
 
