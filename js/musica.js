@@ -389,7 +389,9 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     let raio = 1; // px do eixo do cilindro até as capas
     // A posição do cilindro, em capas. Quem escreve é o GSAP (irPara) ou o dedo;
     // escrever aqui sem matar o tween faz os dois brigarem.
-    const pos = { x: 0 };
+    // `g` é o quanto as capas viram de lado ao passar (-1 a 1) e `z` o quanto o
+    // cilindro recua (0 a 1): os dois só existem durante a passagem.
+    const pos = { x: 0, g: 0, z: 0 };
     let arrasto = null;
     let semClique = 0; // até quando o click que vem depois de um toque já atendido é ignorado
     let roda = 0;
@@ -492,7 +494,9 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       const visivel = longe < fim;
       // A da frente fica maior; na versão calma as capas só mudam de lugar e de luz.
       const escala = calmo() ? '' : ` scale(${(1 - 0.12 * clamp(longe)).toFixed(4)})`;
-      no.style.transform = `rotateY(${n2(d * PASSO_CILINDRO)}deg) translateZ(${raio}px)${escala}`;
+      // O segundo rotateY é em volta da própria capa: ela vira de lado com o embalo da passagem.
+      const embalo = pos.g ? ` rotateY(${n2(pos.g * -11)}deg)` : '';
+      no.style.transform = `rotateY(${n2(d * PASSO_CILINDRO)}deg) translateZ(${raio}px)${embalo}${escala}`;
       // As do lado continuam à vista, só com menos luz; apagam ao passar para trás do cilindro.
       no.style.opacity = visivel
         ? ((1 - 0.3 * clamp(longe) - 0.15 * clamp(longe - 1)) * clamp((fim - longe) / 0.5)).toFixed(4)
@@ -508,6 +512,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       const n = v.length;
       // Até onde se vê: um quarto de volta, ou menos se as faixas não chegam lá.
       const fim = Math.min(n, 90 / PASSO_CILINDRO);
+      // Na passagem o cilindro inteiro recua um pouco e volta (o inline vence o CSS).
+      trilho.style.transform = pos.z ? `translateZ(${n2(-raio * (1 + 0.07 * pos.z))}px)` : '';
       v.forEach((l, i) => {
         // A capa fica na casa mais perto do centro; a cópia, uma volta para o outro lado.
         l.k = i + n * Math.round((pos.x - i) / n);
@@ -545,11 +551,22 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       painel.toggleAttribute('data-unica', v.length < 2);
     }
 
-    function irPara(k, { duracao = calmo() ? 0.25 : 0.62 } = {}) {
+    function irPara(k, { duracao } = {}) {
       casa = Math.round(k);
       marcarCentro();
       gsap.killTweensOf(pos);
-      gsap.to(pos, { x: casa, duration: duracao, ease: calmo() ? 'none' : 'power3.out', onUpdate: desenhar });
+      const dir = Math.sign(casa - pos.x);
+      if (calmo() || duracao || !dir) {
+        gsap.to(pos, { x: casa, g: 0, z: 0, duration: duracao || (calmo() ? 0.25 : 0.62), ease: calmo() ? 'none' : 'power3.out', onUpdate: desenhar });
+        return;
+      }
+      // A passagem: o cilindro gira, passa um fio do ponto e assenta; as capas
+      // viram com o embalo e voltam com uma mola curta; o cilindro recua e volta.
+      gsap.to(pos, { x: casa, duration: 0.78, ease: 'back.out(1.25)', onUpdate: desenhar });
+      gsap.timeline({ onUpdate: desenhar })
+        .to(pos, { g: dir, z: 1, duration: 0.2, ease: 'power2.out' })
+        .to(pos, { g: 0, duration: 1.05, ease: 'elastic.out(1, 0.6)' })
+        .to(pos, { z: 0, duration: 0.6, ease: 'power3.out' }, '<');
     }
 
     /** Leva a casa `k` ao centro; cada passo que muda o centro faz o toque. */
@@ -561,6 +578,13 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       // trilho (e a música) de volta quando a janela fosse reativada.
       if (trilho.contains(document.activeElement)) vivas()[atual]?.botao.focus({ preventScroll: true });
       som?.efeito?.('toque');
+      // O nome da capa que chega sobe para o lugar.
+      const chega = vivas()[atual];
+      if (chega && !calmo()) {
+        gsap.fromTo(chega.texto, { opacity: 0.25, y: 12 }, {
+          opacity: 1, y: 0, duration: 0.6, delay: 0.14, ease: 'power3.out', overwrite: true, clearProps: 'transform,opacity',
+        });
+      }
       // Com uma música já escolhida, passar é trocar: a capa que chega ao centro
       // vira a escolha e começa a tocar, sem ela precisar tocar de novo na capa.
       const linha = vivas()[atual];
@@ -690,6 +714,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
         mexeu = true;
         gsap.killTweensOf(pos);
         a.p0 = pos.x;
+        // O dedo pegou o cilindro no meio de uma passagem: o embalo se desfaz.
+        if (pos.g || pos.z) gsap.to(pos, { g: 0, z: 0, duration: 0.3, ease: 'power2.out', onUpdate: desenhar });
         try {
           janela.setPointerCapture(e.pointerId);
         } catch {
@@ -815,6 +841,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
           casa = atual;
           gsap.killTweensOf(pos);
           pos.x = casa;
+          pos.g = 0;
+          pos.z = 0;
           marcarCentro();
           medir();
           if (tinhaFoco) v[atual]?.botao.focus({ preventScroll: true });
