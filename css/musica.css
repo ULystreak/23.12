@@ -184,10 +184,9 @@
 }
 .carrossel[data-arrastando] .car-janela { cursor: grabbing; }
 .carrossel[data-unica] .car-janela { cursor: default; }
-/* O cilindro. As capas ficam todas na mesma célula e o JS leva cada uma à
-   parede (rotateY e translateZ com o raio, em --raio). O trilho recua o raio,
-   para a capa da frente ficar no plano da tela, e tomba o eixo: de leve para
-   a frente (as vizinhas sobem ao dar a volta) e de lado. O column-gap não
+/* O cilindro, de eixo reto. As capas ficam todas na mesma célula e o JS leva
+   cada uma à parede (rotateY e translateZ com o raio, em --raio). O trilho
+   recua o raio, para a capa da frente ficar no plano da tela. O column-gap não
    separa nada aqui: é só de onde o JS lê o vão entre as capas. */
 .car-trilho {
   display: grid;
@@ -198,13 +197,8 @@
   list-style: none;
   transform-style: preserve-3d;
   transform-origin: 50% calc(var(--lado) * 0.5);
-  transform: rotateX(-7deg) rotateZ(-2.4deg) translateZ(calc(var(--raio, 420px) * -1));
+  transform: translateZ(calc(var(--raio, 420px) * -1));
 }
-/* Na saída o eixo fica em pé: o disco levanta voo de uma capa reta. A transição
-   mora só aqui: quando o raio muda (girar o aparelho), trilho e capas pulam juntos. */
-.carrossel[data-saindo] .car-trilho,
-.carrossel[data-unica] .car-trilho { transform: translateZ(calc(var(--raio, 420px) * -1)); }
-.carrossel[data-saindo] .car-trilho { transition: transform 520ms var(--curva-branco-entrar); }
 .car-item {
   position: relative;
   grid-area: 1 / 1;
@@ -364,12 +358,13 @@
 .car-faixa:not(:disabled) {
   transition: transform 1000ms var(--curva-branco-entrar), opacity 600ms linear;
 }
-.car-item[data-centro]:has(> [aria-pressed="true"]) ~ .car-item > .car-faixa {
-  opacity: 0.35;
+/* O lado vem do JS (data-lado): a lista dá a volta, a ordem do DOM não diz mais quem é vizinha. */
+.carrossel:has(.car-item[data-centro] > [aria-pressed="true"]) .car-item[data-lado="1"] > .car-faixa {
+  opacity: 0.6;
   transform: translateX(var(--afasta));
 }
-.car-item:has(~ .car-item[data-centro] > [aria-pressed="true"]) > .car-faixa {
-  opacity: 0.35;
+.carrossel:has(.car-item[data-centro] > [aria-pressed="true"]) .car-item[data-lado="-1"] > .car-faixa {
+  opacity: 0.6;
   transform: translateX(calc(var(--afasta) * -1));
 }
 

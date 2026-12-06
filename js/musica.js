@@ -31,7 +31,6 @@ const VOLTA_ANEL = 2 * Math.PI * RAIO_ANEL;
 // O cilindro: o ângulo entre duas capas vizinhas e, além de qual ângulo a capa
 // já deu a volta e some (antes de ficar de costas).
 const PASSO_CILINDRO = 34;
-const ANGULO_SOME = 84;
 const MARGEM_LACO = 7; // folga entre o laço e a borda do SVG que o contém
 const CAPITULOS = new Set(['poppy', 'yourname']);
 // Nesses passos da cena final a folha não tem botão nenhum: o mini sai.
@@ -384,7 +383,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
    */
   function montarSeletor(folha, faixas, capas, prontas, resolver) {
     let escolhida = null;
-    let atual = 0;
+    let atual = 0; // a faixa do centro, entre as vivas
+    let casa = 0; // a mesma coisa sem dar a volta: a lista não tem fim, `casa` só cresce ou diminui
     let passo = 1; // px de arco entre os centros de duas capas (o que o dedo anda por capa)
     let raio = 1; // px do eixo do cilindro até as capas
     // A posição do cilindro, em capas. Quem escreve é o GSAP (irPara) ou o dedo;
@@ -459,33 +459,62 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
           if (!img || terminado) return;
           capa.append(img);
           li.classList.remove('sem-capa');
+          copia.querySelector('.car-capa')?.append(img.cloneNode());
+          copia.classList.remove('sem-capa');
           gsap.fromTo(img, { opacity: 0 }, { opacity: 1, duration: 0.7, ease: 'none', clearProps: 'opacity' });
         });
       }
       trilho.append(li);
       pontos.append(ponto);
-      return { faixa, li, botao, objeto, moldura, texto, ponto, disco, laco };
+      // A cópia fecha a volta: com poucas faixas, a mesma capa aparece dos dois
+      // lados do cilindro. É só imagem (fora do Tab, do leitor de tela e dos testes).
+      const copia = li.cloneNode(true);
+      copia.classList.add('car-copia');
+      copia.setAttribute('aria-hidden', 'true');
+      const botaoCopia = copia.querySelector('.car-faixa');
+      for (const a of ['data-acao', 'data-indice', 'aria-label']) botaoCopia.removeAttribute(a);
+      botaoCopia.tabIndex = -1;
+      return { faixa, li, botao, objeto, moldura, texto, ponto, disco, laco, copia, botaoCopia, k: n, kCopia: n };
     });
+    for (const l of linhas) trilho.append(l.copia);
 
     const vivas = () => linhas.filter((l) => !l.li.hidden);
-    const linhaDe = (no) => (no ? linhas.find((l) => l.botao === no) : null);
+    const linhaDe = (no) => (no ? linhas.find((l) => l.botao === no || l.botaoCopia === no) : null);
+    /** A casa (posição na lista sem fim) em que a capa ou a cópia está agora. */
+    const casaDe = (linha, no) => (no === linha.botaoCopia ? linha.kCopia : linha.k);
+    const volta = (i, n) => ((i % n) + n) % n;
 
     /* -- o trilho -- */
 
-    /** Cada capa no seu lugar do cilindro: gira em volta do eixo e sai até a parede. */
+    /** Uma capa (ou cópia) no seu lugar do cilindro: gira em volta do eixo e sai até a parede. */
+    function por(no, d, fim) {
+      const longe = Math.abs(d);
+      const visivel = longe < fim;
+      // A da frente fica maior; na versão calma as capas só mudam de lugar e de luz.
+      const escala = calmo() ? '' : ` scale(${(1 - 0.12 * clamp(longe)).toFixed(4)})`;
+      no.style.transform = `rotateY(${n2(d * PASSO_CILINDRO)}deg) translateZ(${raio}px)${escala}`;
+      // As do lado continuam à vista, só com menos luz; apagam ao passar para trás do cilindro.
+      no.style.opacity = visivel
+        ? ((1 - 0.3 * clamp(longe) - 0.15 * clamp(longe - 1)) * clamp((fim - longe) / 0.5)).toFixed(4)
+        : '0';
+      // Sem visibility: a capa que deu a volta continua na lista do leitor de tela.
+      no.style.pointerEvents = visivel ? '' : 'none';
+      const lado = d > 0.5 ? '1' : d < -0.5 ? '-1' : '0';
+      if (no.dataset.lado !== lado) no.dataset.lado = lado;
+    }
+
     function desenhar() {
-      vivas().forEach((l, i) => {
-        const d = i - pos.x;
-        const longe = Math.abs(d);
-        const ang = d * PASSO_CILINDRO;
-        const some = Math.abs(ang) > ANGULO_SOME;
-        // A da frente fica maior; na versão calma as capas só mudam de lugar e de luz.
-        const escala = calmo() ? '' : ` scale(${(1 - 0.12 * clamp(longe)).toFixed(4)})`;
-        l.li.style.transform = `rotateY(${n2(ang)}deg) translateZ(${raio}px)${escala}`;
-        // As vizinhas ficam em penumbra, e mais ainda as que vão dando a volta.
-        l.li.style.opacity = some ? '0' : (1 - 0.6 * clamp(longe) - 0.22 * clamp(longe - 1)).toFixed(4);
-        // Sem visibility: a capa que deu a volta continua na lista do leitor de tela.
-        l.li.style.pointerEvents = some ? 'none' : '';
+      const v = vivas();
+      const n = v.length;
+      // Até onde se vê: um quarto de volta, ou menos se as faixas não chegam lá.
+      const fim = Math.min(n, 90 / PASSO_CILINDRO);
+      v.forEach((l, i) => {
+        // A capa fica na casa mais perto do centro; a cópia, uma volta para o outro lado.
+        l.k = i + n * Math.round((pos.x - i) / n);
+        const d = l.k - pos.x;
+        l.kCopia = l.k + (d > 0 ? -n : n);
+        por(l.li, d, fim);
+        por(l.copia, l.kCopia - pos.x, fim);
       });
     }
 
@@ -502,7 +531,7 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
 
     function marcarCentro() {
       const v = vivas();
-      atual = clamp(atual, 0, Math.max(0, v.length - 1));
+      atual = v.length ? volta(casa, v.length) : 0;
       const centro = v[atual];
       for (const l of linhas) {
         const eh = l === centro;
@@ -511,23 +540,23 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
         l.ponto.toggleAttribute('data-atual', eh);
         l.ponto.toggleAttribute('data-escolhida', l === escolhida);
       }
-      setaAnt.disabled = terminado || atual <= 0;
-      setaProx.disabled = terminado || atual >= v.length - 1;
+      setaAnt.disabled = terminado;
+      setaProx.disabled = terminado;
       painel.toggleAttribute('data-unica', v.length < 2);
     }
 
-    function irPara(i, { duracao = calmo() ? 0.25 : 0.62 } = {}) {
-      atual = Math.round(clamp(i, 0, Math.max(0, vivas().length - 1)));
+    function irPara(k, { duracao = calmo() ? 0.25 : 0.62 } = {}) {
+      casa = Math.round(k);
       marcarCentro();
       gsap.killTweensOf(pos);
-      gsap.to(pos, { x: atual, duration: duracao, ease: calmo() ? 'none' : 'power3.out', onUpdate: desenhar });
+      gsap.to(pos, { x: casa, duration: duracao, ease: calmo() ? 'none' : 'power3.out', onUpdate: desenhar });
     }
 
-    /** Leva a capa `i` ao centro; cada passo que muda o centro faz o toque. */
-    function centrar(i) {
-      const antes = atual;
-      irPara(i);
-      if (atual === antes) return;
+    /** Leva a casa `k` ao centro; cada passo que muda o centro faz o toque. */
+    function centrar(k) {
+      const antes = casa;
+      irPara(k);
+      if (casa === antes) return;
       // O foco anda com o centro: um foco esquecido na capa antiga puxaria o
       // trilho (e a música) de volta quando a janela fosse reativada.
       if (trilho.contains(document.activeElement)) vivas()[atual]?.botao.focus({ preventScroll: true });
@@ -541,9 +570,9 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     }
 
     function passar(dir) {
-      if (terminado) return;
+      if (terminado || vivas().length < 2) return;
       mexeu = true;
-      centrar(atual + dir);
+      centrar(casa + dir);
     }
 
     /* -- escolher -- */
@@ -551,7 +580,10 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     function marcar(linha) {
       const anterior = escolhida;
       escolhida = linha;
-      for (const l of linhas) l.botao.setAttribute('aria-pressed', String(l === linha));
+      for (const l of linhas) {
+        l.botao.setAttribute('aria-pressed', String(l === linha));
+        l.botaoCopia.setAttribute('aria-pressed', String(l === linha));
+      }
       marcarCentro();
       anterior?.laco.apagar();
       linha.laco.desenhar({ atraso: anterior && !calmo() ? 0.22 : 0.3 });
@@ -582,29 +614,27 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     }
 
     /** Toque numa capa: a do centro é escolhida; uma vizinha só vem para o centro. */
-    function atender(linha) {
-      if (terminado || fora.has(linha.faixa.indice)) return;
-      const i = vivas().indexOf(linha);
-      if (i < 0) return;
-      if (i === atual) {
+    function atender(linha, k) {
+      if (terminado || linha.li.hidden || fora.has(linha.faixa.indice)) return;
+      if (k === casa) {
         aoEscolher(linha);
       } else {
         mexeu = true;
-        centrar(i);
+        centrar(k);
       }
     }
 
     function aoClicar(e) {
       const linha = linhaDe(e.currentTarget);
       if (!linha || performance.now() < semClique) return;
-      const i = vivas().indexOf(linha);
+      const k = casaDe(linha, e.currentTarget);
       // Clique sem ponteiro numa vizinha (leitor de tela): traz ao centro e já escolhe.
-      if (e.detail === 0 && i >= 0 && i !== atual) {
-        centrar(i);
+      if (e.detail === 0 && !linha.li.hidden && k !== casa) {
+        centrar(k);
         aoEscolher(linha);
         return;
       }
-      atender(linha);
+      atender(linha, k);
     }
 
     /* -- o dedo: arrasto com inércia, uma capa por gesto -- */
@@ -617,10 +647,11 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
         // Toque parado é atendido já no pointerup: no iPhone o click às vezes some
         // depois de um arrasto. O click que vier logo depois é ignorado (semClique).
         if (e.type === 'pointerup' && e.pointerType !== 'mouse' && Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 10) {
-          const linha = linhaDe(e.target?.closest?.('.car-faixa'));
+          const no = e.target?.closest?.('.car-faixa');
+          const linha = linhaDe(no);
           if (linha) {
             semClique = performance.now() + 700;
-            atender(linha);
+            atender(linha, casaDe(linha, no));
           }
         }
         return;
@@ -670,12 +701,7 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       if (dt > 0) a.v = a.v * 0.55 + ((e.clientX - a.x) / dt) * 0.45;
       a.x = e.clientX;
       a.t = e.timeStamp;
-      const max = vivas().length - 1;
-      let x = a.p0 - dx / passo;
-      // Nas pontas o trilho resiste.
-      if (x < 0) x *= 0.3;
-      else if (x > max) x = max + (x - max) * 0.3;
-      pos.x = x;
+      pos.x = a.p0 - dx / passo;
       desenhar();
     };
     window.addEventListener('pointermove', aoMover);
@@ -684,15 +710,12 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
 
     // A roda gira o cilindro, de lado (trackpad) ou de pé (mouse): uma capa a cada
     // 46 px, depois um respiro de 480 ms. A roda de pé continua sendo da página
-    // quando a tela precisa rolar ou quando o cilindro já está na ponta.
+    // quando a tela precisa rolar.
     janela.addEventListener('wheel', (e) => {
       if (terminado || vivas().length < 2 || e.ctrlKey) return;
       const dePe = Math.abs(e.deltaX) <= Math.abs(e.deltaY);
       const delta = dePe ? e.deltaY : e.deltaX;
-      if (dePe) {
-        const alvo = atual + Math.sign(delta);
-        if (folha.scrollHeight > folha.clientHeight + 1 || alvo < 0 || alvo > vivas().length - 1) return;
-      }
+      if (dePe && folha.scrollHeight > folha.clientHeight + 1) return;
       e.preventDefault();
       const agora = performance.now();
       if (agora < rodaAte) {
@@ -716,11 +739,14 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       // Foco que vem de um clique (o Chrome foca o botão no mousedown) não passa a capa:
       // senão o click seguinte já acharia a vizinha no centro e a escolheria.
       if (arrasto) return;
-      const i = vivas().indexOf(linhaDe(e.target));
-      if (i >= 0 && i !== atual) passar(i - atual);
+      const l = linhaDe(e.target);
+      if (l && !l.li.hidden && l.k !== casa) passar(l.k - casa);
     });
 
-    for (const l of linhas) l.botao.addEventListener('click', aoClicar);
+    for (const l of linhas) {
+      l.botao.addEventListener('click', aoClicar);
+      l.botaoCopia.addEventListener('click', aoClicar);
+    }
     setaAnt.addEventListener('click', () => passar(-1));
     setaProx.addEventListener('click', () => passar(1));
     continuar.addEventListener('click', () => {
@@ -782,11 +808,13 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
           // Até aqui a faixa ainda contava entre as visíveis; agora sai do trilho.
           const centro = vivas()[atual];
           linha.li.hidden = true;
+          linha.copia.hidden = true;
           linha.ponto.hidden = true;
           const v = vivas();
           atual = centro && centro !== linha ? v.indexOf(centro) : Math.min(atual, v.length - 1);
+          casa = atual;
           gsap.killTweensOf(pos);
-          pos.x = atual;
+          pos.x = casa;
           marcarCentro();
           medir();
           if (tinhaFoco) v[atual]?.botao.focus({ preventScroll: true });
@@ -825,7 +853,7 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     /** Um balanço curto do trilho, se ela ainda não mexeu: mostra que as capas passam. */
     function convidar() {
       if (terminado || calmo() || mexeu || escolhida || arrasto || vivas().length < 2 || gsap.isTweening(pos)) return;
-      const de = atual;
+      const de = casa;
       gsap.timeline()
         .to(pos, { x: de + 0.2, duration: 0.55, ease: 'power2.out', onUpdate: desenhar })
         .to(pos, { x: de, duration: 0.9, ease: 'power3.inOut', onUpdate: desenhar });
@@ -850,8 +878,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       if (vivas().length < 2) return;
       // O cilindro chega girando e para na primeira capa. Qualquer gesto dela
       // (irPara e o arrasto matam os tweens de `pos`) interrompe a chegada. Vem do
-      // lado de fora da lista: um gesto no meio da chegada cai na capa certa.
-      gsap.fromTo(pos, { x: atual - 1.2 }, { x: atual, duration: 2, delay: 0.35, ease: curvas.branco.entrar, onUpdate: desenhar });
+      // lado de trás: um gesto no meio da chegada cai na capa certa.
+      gsap.fromTo(pos, { x: casa - 1.2 }, { x: casa, duration: 2, delay: 0.35, ease: curvas.branco.entrar, onUpdate: desenhar });
       espera(2700).then(convidar);
     }
 
@@ -866,18 +894,21 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
       continuar.disabled = true;
       setaAnt.disabled = true;
       setaProx.disabled = true;
-      for (const l of linhas) l.botao.disabled = true;
+      for (const l of linhas) {
+        l.botao.disabled = true;
+        l.botaoCopia.disabled = true;
+      }
       const voa = linha && mini && !calmo() ? linha.disco.no : null;
       try {
         if (voa) {
-          const onde = vivas().indexOf(linha);
-          if (onde >= 0 && onde !== atual) irPara(onde, { duracao: 0.45 });
+          if (!linha.li.hidden && linha.k !== casa) irPara(linha.k, { duracao: 0.45 });
           // As transições de CSS brigariam com o GSAP nestes três.
           for (const no of [linha.moldura, setaAnt, setaProx]) no.style.transition = 'none';
           const resto = [
             titulo, caixaContinuar, pontos, setaAnt, setaProx,
             ...linhas.map((l) => l.texto),
             ...linhas.filter((l) => l !== linha).map((l) => l.objeto),
+            ...linhas.map((l) => l.copia),
           ].filter(Boolean);
           gsap.to(resto, { autoAlpha: 0, duration: 0.45, ease: 'none', overwrite: 'auto' });
           // A capa sai primeiro e some; só então o disco levanta voo, para a cópia
