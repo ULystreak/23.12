@@ -1,10 +1,12 @@
 /* ============================================================================
    MÚSICA: o seletor de capas na tela preta e o disco no canto
    ============================================================================
-   Dois modos. Na tela preta (#entrada-musica), um carrossel de capas: ela
-   passa com o dedo (arrasto com inércia, uma capa por gesto, elástico nas
-   pontas), com as setas ou com o teclado, toca na capa do centro para ouvir e
-   em "Continuar" para seguir. Tem de ficar bom com uma faixa só e com várias.
+   Dois modos. Na tela preta (#entrada-musica), um carrossel em cilindro: as
+   capas ficam em volta de um cilindro grande e levemente tombado, que ela
+   gira com o dedo (arrasto com inércia, uma capa por gesto, elástico nas
+   pontas), com a roda, com as setas ou com o teclado; a capa da frente fica
+   maior e acesa. Ela toca na capa da frente para ouvir e em "Continuar" para
+   seguir. Tem de ficar bom com uma faixa só e com várias.
    No Continuar, o disco voa até o canto e vira o mini (#mini): um disco que
    gira enquanto a música toca, com tocar/pausar, a lista, o volume e o elo
    "Voltar ao menu". O mini veste a pele do capítulo (data-pele), recolhe
@@ -26,6 +28,10 @@ import { curvas, revelarPalavras, comoPromise } from './nucleo/movimento.js';
 const PERIODO_GIRO = 9000; // ms por volta do disco
 const RAIO_ANEL = 22.6; // o anel de progresso, no SVG de 48 px do mini
 const VOLTA_ANEL = 2 * Math.PI * RAIO_ANEL;
+// O cilindro: o ângulo entre duas capas vizinhas e, além de qual ângulo a capa
+// já deu a volta e some (antes de ficar de costas).
+const PASSO_CILINDRO = 34;
+const ANGULO_SOME = 84;
 const MARGEM_LACO = 7; // folga entre o laço e a borda do SVG que o contém
 const CAPITULOS = new Set(['poppy', 'yourname']);
 // Nesses passos da cena final a folha não tem botão nenhum: o mini sai.
@@ -372,15 +378,16 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
   }
 
   /**
-   * O carrossel. `atual`, vivas() e a posição do trilho contam só as faixas
+   * O carrossel em cilindro. `atual`, vivas() e a posição do cilindro contam só as faixas
    * visíveis (li sem hidden). A ordem no DOM é a de musica.faixas e a primeira
    * capa do DOM é a do centro ao abrir: os testes contam com isso.
    */
   function montarSeletor(folha, faixas, capas, prontas, resolver) {
     let escolhida = null;
     let atual = 0;
-    let passo = 1; // px entre os centros de duas capas
-    // A posição do trilho, em capas. Quem escreve é o GSAP (irPara) ou o dedo;
+    let passo = 1; // px de arco entre os centros de duas capas (o que o dedo anda por capa)
+    let raio = 1; // px do eixo do cilindro até as capas
+    // A posição do cilindro, em capas. Quem escreve é o GSAP (irPara) ou o dedo;
     // escrever aqui sem matar o tween faz os dois brigarem.
     const pos = { x: 0 };
     let arrasto = null;
@@ -465,19 +472,31 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
 
     /* -- o trilho -- */
 
+    /** Cada capa no seu lugar do cilindro: gira em volta do eixo e sai até a parede. */
     function desenhar() {
-      trilho.style.transform = `translate3d(${n2(-pos.x * passo)}px, 0, 0)`;
       vivas().forEach((l, i) => {
-        const d = clamp(Math.abs(i - pos.x));
-        // As vizinhas encolhem e apagam; na versão calma só apagam.
-        l.li.style.transform = calmo() ? '' : `scale(${(1 - 0.16 * d).toFixed(4)})`;
-        l.li.style.opacity = (1 - 0.66 * d).toFixed(4);
+        const d = i - pos.x;
+        const longe = Math.abs(d);
+        const ang = d * PASSO_CILINDRO;
+        const some = Math.abs(ang) > ANGULO_SOME;
+        // A da frente fica maior; na versão calma as capas só mudam de lugar e de luz.
+        const escala = calmo() ? '' : ` scale(${(1 - 0.12 * clamp(longe)).toFixed(4)})`;
+        l.li.style.transform = `rotateY(${n2(ang)}deg) translateZ(${raio}px)${escala}`;
+        // As vizinhas ficam em penumbra, e mais ainda as que vão dando a volta.
+        l.li.style.opacity = some ? '0' : (1 - 0.6 * clamp(longe) - 0.22 * clamp(longe - 1)).toFixed(4);
+        // Sem visibility: a capa que deu a volta continua na lista do leitor de tela.
+        l.li.style.pointerEvents = some ? 'none' : '';
       });
     }
 
     function medir() {
       const ref = vivas()[0]?.li;
-      if (ref?.offsetWidth) passo = ref.offsetWidth + (parseFloat(getComputedStyle(trilho).columnGap) || 0);
+      if (ref?.offsetWidth) {
+        passo = ref.offsetWidth + (parseFloat(getComputedStyle(trilho).columnGap) || 0);
+        // O raio em que duas capas vizinhas ficam a um `passo` de arco uma da outra.
+        raio = Math.round(passo / (2 * Math.tan((PASSO_CILINDRO * Math.PI) / 360)));
+        trilho.style.setProperty('--raio', `${raio}px`);
+      }
       desenhar();
     }
 
@@ -663,12 +682,25 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
     window.addEventListener('pointerup', soltarDedo);
     window.addEventListener('pointercancel', soltarDedo);
 
-    // A roda de lado (trackpad): uma capa a cada 46 px, depois um respiro de 480 ms.
+    // A roda gira o cilindro, de lado (trackpad) ou de pé (mouse): uma capa a cada
+    // 46 px, depois um respiro de 480 ms. A roda de pé continua sendo da página
+    // quando a tela precisa rolar ou quando o cilindro já está na ponta.
     janela.addEventListener('wheel', (e) => {
-      if (terminado || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (terminado || vivas().length < 2 || e.ctrlKey) return;
+      const dePe = Math.abs(e.deltaX) <= Math.abs(e.deltaY);
+      const delta = dePe ? e.deltaY : e.deltaX;
+      if (dePe) {
+        const alvo = atual + Math.sign(delta);
+        if (folha.scrollHeight > folha.clientHeight + 1 || alvo < 0 || alvo > vivas().length - 1) return;
+      }
       e.preventDefault();
-      if (performance.now() < rodaAte) return;
-      roda += e.deltaX;
+      const agora = performance.now();
+      if (agora < rodaAte) {
+        // A inércia do trackpad é o mesmo gesto: não passa outra capa.
+        rodaAte = Math.max(rodaAte, agora + 140);
+        return;
+      }
+      roda += delta;
       if (Math.abs(roda) < 46) return;
       passar(Math.sign(roda));
       roda = 0;
@@ -815,7 +847,12 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
         opacity: 1, y: 0, duration: 1.1, delay: 1.0, ease: curvas.branco.entrar, clearProps: 'transform,opacity',
       });
       gsap.from([pontos, setaAnt, setaProx], { opacity: 0, duration: 0.9, delay: 1.3, ease: 'none', clearProps: 'opacity' });
-      if (vivas().length > 1) espera(2100).then(convidar);
+      if (vivas().length < 2) return;
+      // O cilindro chega girando e para na primeira capa. Qualquer gesto dela
+      // (irPara e o arrasto matam os tweens de `pos`) interrompe a chegada. Vem do
+      // lado de fora da lista: um gesto no meio da chegada cai na capa certa.
+      gsap.fromTo(pos, { x: atual - 1.2 }, { x: atual, duration: 2, delay: 0.35, ease: curvas.branco.entrar, onUpdate: desenhar });
+      espera(2700).then(convidar);
     }
 
     /* -- saída: o disco voa para o canto -- */

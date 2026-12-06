@@ -1,15 +1,16 @@
 /* ============================================================================
    MÚSICA: o carrossel de capas na noite funda e o disco no canto
    ============================================================================
-   Noite de lanternas. Em #entrada-musica, as capas passam lado a lado, cada
-   uma numa moldura de vidro com filete dourado; a do centro fica acesa, como
-   se uma lanterna a iluminasse por baixo, e as vizinhas ficam em penumbra. A
+   Noite de lanternas. Em #entrada-musica, as capas ficam em volta de um
+   cilindro grande e levemente tombado, cada uma numa moldura de vidro com
+   filete dourado; a da frente fica maior e acesa, como se uma lanterna a
+   iluminasse por baixo, e as vizinhas dão a volta em penumbra. A
    escolhida desliza para a esquerda e deixa o vinil espiar pela direita, com o
    fio vermelho desenhado à mão em volta do nome. Faixa sem capa vira um disco
    de vidro com uma lanterna. Em #mini, o mesmo disco, pequeno, no canto, com
    aro dourado: gira enquanto toca e abre um painel de vidro escuro.
 
-   Quem move o trilho, encolhe as vizinhas, gira o disco e anima as entradas é
+   Quem gira o cilindro, encolhe as vizinhas, gira o disco e anima as entradas é
    o js/musica.js (transform, opacity e visibility inline). Aqui ficam os estados
    finais, lidos dos atributos que ele escreve: data-unica, data-centro,
    data-arrastando, data-saindo, data-chama, aria-pressed, .sem-capa e, no mini,
@@ -29,8 +30,9 @@
   --lado: clamp(150px, min(64vw, calc(var(--tela) * 0.36)), 320px);
   --vao: clamp(20px, 6vw, 44px);
   /* Quanto as vizinhas se afastam quando há escolha: o bastante para o vinil
-     (31% do lado) não encostar nelas, já descontada a escala 0,84 do JS. */
-  --afasta: max(0px, (var(--lado) * 0.19 - var(--vao) + 10px) / 0.84);
+     (31% do lado) não encostar nelas. No cilindro a vizinha está girada e mais
+     ao fundo, e cada px daqui rende uns 0,7 px na tela. */
+  --afasta: calc(var(--lado) * 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -171,6 +173,9 @@
 }
 .car-janela {
   overflow: hidden;
+  /* O olho fica longe o bastante para o cilindro não distorcer a capa da frente. */
+  perspective: 1100px;
+  perspective-origin: 50% calc(26px + var(--lado) * 0.5);
   /* a folga deixa a luz e o laço respirarem sem serem cortados */
   padding: 26px 0 30px;
   margin: -26px 0 -30px;
@@ -179,20 +184,32 @@
 }
 .carrossel[data-arrastando] .car-janela { cursor: grabbing; }
 .carrossel[data-unica] .car-janela { cursor: default; }
+/* O cilindro. As capas ficam todas na mesma célula e o JS leva cada uma à
+   parede (rotateY e translateZ com o raio, em --raio). O trilho recua o raio,
+   para a capa da frente ficar no plano da tela, e tomba o eixo: de leve para
+   a frente (as vizinhas sobem ao dar a volta) e de lado. O column-gap não
+   separa nada aqui: é só de onde o JS lê o vão entre as capas. */
 .car-trilho {
-  display: flex;
+  display: grid;
+  justify-content: center;
   column-gap: var(--vao);
-  width: max-content;
   margin: 0;
-  padding: 0 0 0 calc(50% - var(--lado) / 2);
+  padding: 0;
   list-style: none;
-  will-change: transform;
+  transform-style: preserve-3d;
+  transform-origin: 50% calc(var(--lado) * 0.5);
+  transform: rotateX(-7deg) rotateZ(-2.4deg) translateZ(calc(var(--raio, 420px) * -1));
 }
+/* Na saída o eixo fica em pé: o disco levanta voo de uma capa reta. A transição
+   mora só aqui: quando o raio muda (girar o aparelho), trilho e capas pulam juntos. */
+.carrossel[data-saindo] .car-trilho,
+.carrossel[data-unica] .car-trilho { transform: translateZ(calc(var(--raio, 420px) * -1)); }
+.carrossel[data-saindo] .car-trilho { transition: transform 520ms var(--curva-branco-entrar); }
 .car-item {
   position: relative;
-  flex: none;
+  grid-area: 1 / 1;
   width: var(--lado);
-  transform-origin: 50% 42%;
+  transform-origin: 50% calc(var(--lado) * 0.5);
   will-change: transform, opacity;
 }
 .car-item[data-centro] { z-index: 1; }
@@ -1096,7 +1113,8 @@ html[data-cena="menu"] .mini-menu { display: none; }
 /* ---- A versão calma ------------------------------------------------------------------------- */
 /* As posições finais são as mesmas; só não há caminho entre elas. A luz ainda
    respira por opacidade; o que muda de tamanho fica parado. */
-html.reduzido .carrossel { --afasta: max(0px, var(--lado) * 0.27 - var(--vao) + 10px); }
+html.reduzido .carrossel { --afasta: calc(var(--lado) * 0.2); }
+html.reduzido .car-trilho,
 html.reduzido .car-objeto,
 html.reduzido .car-faixa,
 html.reduzido .car-tocar,
