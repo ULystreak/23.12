@@ -5,7 +5,7 @@
    'menu:menu', ?cena=menu, a pílula data-acao="menu-ir"), mas aqui não há mais
    menu: a folha da carta final vai embora, ele some, o contador fica pequeno
    no alto e o céu preto fica com os meteoros que se partem e com um yin-yang
-   de partículas, feito holograma, que o dedo dela desmancha e que se refaz
+   de partículas, com a cara da lua, que o dedo dela desmancha e que se refaz
    (js/mundo/yinyang.js, pedido só aqui).
 
    Sem WebGL o yin-yang é um SVG parado no mesmo lugar do céu, e os meteoros
@@ -20,14 +20,10 @@ import { comoPromise, ocultarPalavras } from '../nucleo/movimento.js';
 import { criarDepois } from './resposta.js';
 
 // A versão sem WebGL: a metade clara (com o olho da escura furado), o olho
-// claro e o aro, riscados pelas linhas de varredura. viewBox de 120 com o disco
+// claro e o aro, nas cores da lua. viewBox de 120 com o disco
 // de raio 50: css/menu.css conta com essa folga para o brilho.
 const YIN_YANG = `<svg class="menu-yinyang" viewBox="-60 -60 120 120" aria-hidden="true" focusable="false">
-  <defs>
-    <pattern id="menu-varredura" width="120" height="3" patternUnits="userSpaceOnUse"><rect width="120" height="1.7" fill="#fff"/></pattern>
-    <mask id="menu-linhas"><rect x="-60" y="-60" width="120" height="120" fill="url(#menu-varredura)"/></mask>
-  </defs>
-  <g mask="url(#menu-linhas)">
+  <g>
     <circle class="menu-yy-fria" r="50"/>
     <path class="menu-yy-clara" fill-rule="evenodd" d="M0-50A50 50 0 0 0 0 50A25 25 0 0 1 0 0A25 25 0 0 0 0-50ZM8-25A8 8 0 1 0-8-25A8 8 0 1 0 8-25Z"/>
     <circle class="menu-yy-clara" cy="25" r="8"/>
@@ -116,20 +112,20 @@ export async function cenaMenu(ctx, { frio = false } = {}) {
   // No calmo ele nasce com o véu fechado; senão, enquanto a folha ainda sobe.
   if (calmo) await saida;
   else if (doFim) await espera(1200);
-  let holograma = null;
+  let lua = null;
   if (mundo?.ok) {
     try {
       const { criarYinYang } = await import('../mundo/yinyang.js');
-      holograma = criarYinYang(mundo, amb);
+      lua = criarYinYang(mundo, amb);
       // Sair de verdade solta a GPU; a volta do cache do Safari não passa por aqui.
       window.addEventListener('pagehide', (e) => {
-        if (!e.persisted) holograma.descartar();
+        if (!e.persisted) lua.descartar();
       });
     } catch (erro) {
       console.error('[carta] o yin-yang não nasceu', erro);
     }
   }
-  if (!holograma) {
+  if (!lua) {
     const desenho = svg(YIN_YANG);
     secao.append(desenho);
     gsap.fromTo(desenho, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: 'none' });

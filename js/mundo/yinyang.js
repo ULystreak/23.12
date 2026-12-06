@@ -1,22 +1,24 @@
 /* ============================================================================
-   YIN-YANG: o holograma de partículas no céu do fim
+   YIN-YANG: a lua de partículas no céu do fim
    ============================================================================
-   Milhares de pontos de luz desenham um yin-yang no alto do céu preto: a
-   metade clara é densa e ciano, a metade escura é rara e azul fria, um aro
-   fino fecha o disco e cada metade guarda o olho da outra. Linhas de varredura
-   sobem devagar, o brilho respira e o símbolo gira lento.
+   Milhares de pontos de luz desenham um yin-yang no alto do céu preto, com a
+   cara da lua: a metade clara é densa, branca e quente, com manchas mais
+   escuras como os mares; a metade escura é rara e cinza, como a parte da lua
+   que o sol não pega; um clarão fino fecha o disco e cada metade guarda o olho
+   da outra. O brilho respira e o símbolo gira lento.
 
    Desintegração: o dedo (ou o cursor) empurra os pontos que estão perto dele,
-   que se espalham e ficam rosa, como os pedaços dos meteoros, e voltam sem
-   pressa quando ele se afasta. Um toque parado solta uma onda curta. Tudo é
-   conta do vertex shader: o JS só escreve uniforms.
+   que se espalham e douram, e voltam sem pressa quando ele se afasta. Um toque
+   parado solta uma onda curta. Tudo é conta do vertex shader: o JS só escreve
+   uniforms.
 
    Como os meteoros, fica a 3,2 m da câmera, acompanha a posição dela sem girar
    com o olhar e é somado por cima do que houver. Um THREE.Points só, uma
    chamada de desenho, nenhuma passada de tela. A amostra é sorteada por
    semente e em ordem aleatória: baixar o nível só encurta o trecho desenhado.
 
-   Movimento reduzido: aparece por dissolvência, parado, e o dedo não espalha.
+   Movimento reduzido: aparece por dissolvência e não gira; o dedo ainda
+   espalha os pontos (é ela quem move), mais de leve e sem a onda.
 
    criarYinYang(mundo, amb) → { objeto, descartar() }
    ========================================================================== */
@@ -55,7 +57,7 @@ uniform vec2 uCentro;
 uniform vec2 uPonteiro;
 uniform vec3 uOnda; // xy no plano; z = idade em s (negativa: sem onda)
 attribute vec4 aSorte;
-attribute float aTom; // 0 metade fria, 1 metade clara, 2 aro
+attribute float aTom; // 0 metade escura, 1 metade clara, 2 clarão da borda
 varying vec3 vCor;
 varying float vLuz;
 
@@ -93,20 +95,19 @@ void main() {
     + normalize(d2 + 1e-4) * onda * uRaio * 0.14 * (0.4 + aSorte.w);
   z += f * uRaio * (aSorte.w - 0.5) * 0.8;
 
-  vec3 fria = vec3(0.22, 0.42, 1.0);
-  vec3 clara = vec3(0.5, 0.92, 1.0);
-  vec3 rosa = vec3(1.0, 0.66, 0.86);
-  vec3 cor = aTom < 0.5 ? fria : (aTom < 1.5 ? clara : mix(clara, rosa, 0.35));
-  // Um ponto em quinze já nasce rosa; os espalhados ficam rosa enquanto estão fora.
-  vCor = mix(cor, rosa, max(step(0.93, aSorte.z) * 0.8, clamp(f * 1.4 + onda, 0.0, 1.0) * 0.85));
+  // As cores da lua: cinza na sombra, branco quente na luz; os espalhados douram.
+  vec3 sombra = vec3(0.52, 0.5, 0.47);
+  vec3 clara = vec3(1.0, 0.96, 0.86);
+  vec3 ouro = vec3(1.0, 0.8, 0.5);
+  vec3 cor = aTom < 0.5 ? sombra : clara;
+  vCor = mix(cor, ouro, clamp(f * 1.4 + onda, 0.0, 1.0) * 0.8);
 
-  // Holograma: linhas finas que sobem e uma faixa larga que passa de vez em quando.
-  float y = (q.y - uCentro.y) / uRaio;
-  float linhas = 0.74 + 0.26 * sin(y * 46.0 - uTempo * 1.1);
-  float fx = (fract(y * 0.25 + 0.5 - uTempo * 0.045) - 0.5) * 7.0;
-  float faixa = exp(-fx * fx);
-  float tom = aTom < 0.5 ? 0.55 : (aTom < 1.5 ? 0.8 : 1.0);
-  vLuz = uLuz * tom * linhas * (1.0 + 0.7 * faixa) * mix(0.25, 1.0, k);
+  // Os mares: manchas largas e fixas no desenho (giram com ele), só na metade clara.
+  float mar = sin(position.x * 4.3 + 1.7) * sin(position.y * 5.1 - 0.6)
+    + 0.6 * sin(position.x * 9.7 - position.y * 7.3 + 2.4);
+  float manchas = aTom > 0.5 && aTom < 1.5 ? 1.0 - 0.34 * smoothstep(0.1, 0.9, mar) : 1.0;
+  float tom = aTom < 0.5 ? 0.42 : (aTom < 1.5 ? 0.85 : 0.7);
+  vLuz = uLuz * tom * manchas * mix(0.25, 1.0, k);
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(q, z - ${DISTANCIA.toFixed(1)}, 1.0);
   gl_PointSize = uPx * (0.8 + 0.5 * aSorte.w) * (1.0 + 0.8 * f);
@@ -146,7 +147,8 @@ function amostrar(n) {
     let t;
     if (sorte() < ARO) {
       const a = sorte() * Math.PI * 2;
-      const r = 0.985 + 0.045 * sorte();
+      // O clarão: cheio na borda e cada vez mais raro para fora dela.
+      const r = 0.985 + 0.2 * sorte() ** 3;
       x = Math.cos(a) * r;
       y = Math.sin(a) * r;
       t = 2;
@@ -233,7 +235,7 @@ export function criarYinYang(mundo, amb) {
   const aoSoltar = (e) => {
     if (!dedo || e.pointerId !== dedo.id) return;
     // Toque parado e curto: a onda. O cancelamento do sistema não solta nada.
-    if (e.type === 'pointerup' && !dedo.andou && performance.now() - dedo.t < 450) ondaEm = { x: e.clientX, y: e.clientY };
+    if (!calmo && e.type === 'pointerup' && !dedo.andou && performance.now() - dedo.t < 450) ondaEm = { x: e.clientX, y: e.clientY };
     if (e.pointerType !== 'mouse') perto = false;
     dedo = null;
   };
@@ -247,7 +249,7 @@ export function criarYinYang(mundo, amb) {
     [window, 'pointercancel', aoSoltar, { passive: true }],
     [document.documentElement, 'pointerleave', aoSair, { passive: true }],
   ];
-  if (!calmo) for (const [alvoDoOuvinte, tipo, fn, op] of ouvintes) alvoDoOuvinte.addEventListener(tipo, fn, op);
+  for (const [alvoDoOuvinte, tipo, fn, op] of ouvintes) alvoDoOuvinte.addEventListener(tipo, fn, op);
 
   /* ---- o quadro ---------------------------------------------------------------- */
 
@@ -271,12 +273,12 @@ export function criarYinYang(mundo, amb) {
 
     if (calmo) {
       u.uLuz.value = nivel.luz * estado.aparece;
-      return;
+    } else {
+      tempo += dt;
+      u.uTempo.value = tempo;
+      u.uGiro.value = -0.07 * tempo; // uma volta a cada minuto e meio
+      u.uLuz.value = nivel.luz * estado.aparece * (0.9 + 0.1 * Math.sin(0.7 * tempo));
     }
-    tempo += dt;
-    u.uTempo.value = tempo;
-    u.uGiro.value = -0.11 * tempo; // uma volta por minuto, quase
-    u.uLuz.value = nivel.luz * estado.aparece * (0.88 + 0.12 * Math.sin(0.7 * tempo));
 
     const noPlano = (px, py, v) => {
       const ndc = pxParaNdc(px, py, tamanho.largura, tamanho.altura);
@@ -291,7 +293,7 @@ export function criarYinYang(mundo, amb) {
       p.set(amortecer(x, p.x, 14, dt), amortecer(y, p.y, 14, dt));
     }
     // Espalha depressa e volta devagar.
-    forca = amortecer(forca, perto ? 1 : 0, perto ? 7 : 1.8, dt);
+    forca = amortecer(forca, perto ? (calmo ? 0.5 : 1) : 0, perto ? 7 : 1.8, dt);
     u.uForca.value = forca;
 
     const onda = u.uOnda.value;

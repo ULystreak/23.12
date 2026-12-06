@@ -4,14 +4,13 @@
    A cena 'menu' guardou o nome por contrato, mas é só o céu: o yin-yang de
    partículas é do WebGL (js/mundo/yinyang.js). Aqui ficam o véu que cobre a
    troca no movimento reduzido e o yin-yang em SVG da versão sem WebGL, parado,
-   no mesmo lugar do céu, com o brilho e as linhas de um holograma.
+   no mesmo lugar do céu, com o brilho da lua.
    ========================================================================== */
 
 .menu {
-  /* A paleta do holograma, a mesma do shader: ciano, azul frio e o rosa dos meteoros. */
-  --holo-claro: #80ebff;
-  --holo-frio: #3a6bff;
-  --holo-rosa: #ffc6e0;
+  /* As cores da lua, as mesmas do shader: branco quente na luz, cinza na sombra. */
+  --lua-clara: #fff5db;
+  --lua-sombra: #85807a;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -53,13 +52,13 @@ html[data-cena="menu"] #letra { opacity: 0; }
   height: calc(var(--yy-disco) * 1.2);
   margin: calc(var(--yy-disco) * -0.6) 0 0 calc(var(--yy-disco) * -0.6);
   overflow: visible;
-  filter: drop-shadow(0 0 10px rgba(128, 235, 255, 0.45)) drop-shadow(0 0 26px rgba(58, 107, 255, 0.4));
+  filter: drop-shadow(0 0 10px rgba(255, 245, 219, 0.5)) drop-shadow(0 0 30px rgba(255, 230, 180, 0.28));
 }
-.menu-yy-fria { fill: var(--holo-frio); fill-opacity: 0.2; }
-.menu-yy-clara { fill: var(--holo-claro); fill-opacity: 0.78; }
+.menu-yy-fria { fill: var(--lua-sombra); fill-opacity: 0.28; }
+.menu-yy-clara { fill: var(--lua-clara); fill-opacity: 0.9; }
 .menu-yy-aro {
   fill: none;
-  stroke: var(--holo-rosa);
+  stroke: var(--lua-clara);
   stroke-width: 0.8;
   stroke-opacity: 0.8;
 }

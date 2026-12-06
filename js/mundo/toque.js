@@ -27,6 +27,7 @@ import { pxParaNdc } from '../nucleo/util.js';
 const ETAPAS = new Set([
   'inicio:frases', 'inicio:caminhada', 'inicio:carta-chegando',
   'carta2:caminhada', 'carta2:carta-chegando', 'cartas:pousando',
+  'menu:menu', // o céu do fim: as pétalas caem no preto e o dedo as empurra
 ]);
 const PETALAS = 5;
 // O plano do dedo, um pouco acima das pétalas caídas (y = 0,012 m).
