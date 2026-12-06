@@ -4,7 +4,8 @@
    A hora é uma posição numa linha só, de 0 a 4. Os nomes internos são os da
    v1 (contrato), mas a luz é outra: manha = hora azul logo depois do pôr do
    sol, lanternas apagadas; dia = as primeiras lanternas; entardecer = todas
-   acesas; crepusculo = noite; noite = noite estrelada com o cometa. Cada
+   acesas; crepusculo = céu preto com meteoros (meteoros.js), depois da carta
+   do filme; noite = o mesmo céu preto, estrelado, com o cometa. Cada
    ponto de controle tem a sua paleta; entre dois vizinhos tudo é
    interpolado. Ir de uma hora a outra é andar pela linha (sine.inOut, sem
    quina no começo nem no fim), passando pelas horas do meio, nunca saltar.
@@ -15,7 +16,7 @@
    imagem sobre a foto no modo leve.
    ========================================================================== */
 
-import { clamp, lerp } from '../nucleo/util.js';
+import { clamp, lerp, suave } from '../nucleo/util.js';
 
 const HORAS = ['manha', 'dia', 'entardecer', 'crepusculo', 'noite'];
 
@@ -24,14 +25,22 @@ const HORAS = ['manha', 'dia', 'entardecer', 'crepusculo', 'noite'];
 // dele; noite: o cometa e a noite da foto (0..1); dens: multiplica a névoa;
 // petalas: a luz das pétalas da frente; lanternas: a fração acesa (a frente
 // de luz anda de perto para longe); estrelas: quantas aparecem (as mais
-// fortes primeiro); veu: o véu violeta no horizonte.
+// fortes primeiro); veu: o véu violeta no horizonte. O breu não é da paleta:
+// sai da posição (estadoDaHora).
 const PALETA = [
   { nevoa: [0.27, 0.25, 0.47], ceu: [0.075, 0.105, 0.27], luz: [0.5, 0.52, 0.78], tarde: 0.6, noite: 0, dens: 0.95, petalas: [0.7, 0.66, 0.88], lanternas: 0, estrelas: 0.3, veu: 1 },
   { nevoa: [0.22, 0.2, 0.4], ceu: [0.06, 0.085, 0.225], luz: [0.44, 0.45, 0.7], tarde: 0.72, noite: 0, dens: 1, petalas: [0.8, 0.68, 0.8], lanternas: 0.32, estrelas: 0.5, veu: 0.85 },
   { nevoa: [0.17, 0.155, 0.32], ceu: [0.045, 0.065, 0.18], luz: [0.37, 0.38, 0.62], tarde: 0.85, noite: 0, dens: 1.02, petalas: [0.92, 0.74, 0.76], lanternas: 1, estrelas: 0.7, veu: 0.7 },
-  { nevoa: [0.13, 0.12, 0.26], ceu: [0.032, 0.046, 0.13], luz: [0.31, 0.32, 0.54], tarde: 0.95, noite: 0.12, dens: 1.04, petalas: [0.9, 0.72, 0.77], lanternas: 1, estrelas: 0.88, veu: 0.5 },
-  { nevoa: [0.1, 0.1, 0.22], ceu: [0.022, 0.032, 0.1], luz: [0.27, 0.29, 0.5], tarde: 1, noite: 1, dens: 1.06, petalas: [0.86, 0.71, 0.8], lanternas: 1, estrelas: 1, veu: 0.38 },
+  // Daqui em diante o céu é preto (pedido do autor: depois da carta do filme,
+  // noite funda com estrelas e meteoros). A luz das árvores quase não cai:
+  // quem escurece é o céu, o fundo do túnel e o véu do horizonte.
+  { nevoa: [0.05, 0.048, 0.105], ceu: [0.006, 0.008, 0.024], luz: [0.3, 0.31, 0.53], tarde: 0.95, noite: 0.12, dens: 1.04, petalas: [0.9, 0.72, 0.77], lanternas: 1, estrelas: 1, veu: 0.2 },
+  { nevoa: [0.04, 0.04, 0.09], ceu: [0.004, 0.006, 0.018], luz: [0.27, 0.29, 0.5], tarde: 1, noite: 1, dens: 1.06, petalas: [0.86, 0.71, 0.8], lanternas: 1, estrelas: 1, veu: 0.14 },
 ];
+
+// O breu (0..1) liga os meteoros e a camada escura da foto: começa a subir no
+// entardecer e já está inteiro em BREU_CHEIO, a hora em que a cena da mão abre.
+const BREU_CHEIO = 2.8;
 
 // Enrolar e guardar o capítulo do filme dividem a mesma passagem: sendo o
 // mesmo objeto, a segunda etapa não recomeça a curva no meio do caminho.
@@ -49,7 +58,8 @@ const ROTEIRO = {
   yourname: { hora: 'dia', s: 4 },
   'yourname:enrolando': ATE_A_TARDE,
   'yourname:guardando': ATE_A_TARDE,
-  mao: { hora: 'entardecer', s: 3.4 },
+  // Fechada a carta do filme, o céu apaga: a mão já abre no breu.
+  mao: { hora: BREU_CHEIO, s: 3.4 },
   'mao:correndo': { hora: 'crepusculo', s: 'corrida' },
   cartas: { hora: 'crepusculo', s: 3 },
   encontro: { hora: 'crepusculo', s: 3 },
@@ -94,6 +104,7 @@ export function estadoDaHora(p) {
     lanternas: lerp(a.lanternas, b.lanternas, t),
     estrelas: lerp(a.estrelas, b.estrelas, t),
     veu: lerp(a.veu, b.veu, t),
+    breu: suave((q - 2) / (BREU_CHEIO - 2)),
   };
 }
 

@@ -5,12 +5,16 @@
    chegando (inicio e carta2) e as cartas do chão pousando. Nunca em
    carta-espera (o toque abre a carta), na corrida, no encontro nem no fim.
    Nunca sobre botão ou link, com a bolsa, um visor, o mini ou a folha aberta,
-   nem relendo. Com o mouse, só o clique conta; passar por cima não faz nada.
+   nem relendo. Com o mouse, só o clique abre a fuga, solta pétalas e troca a
+   cor; passar por cima só empurra as pétalas com física (petalas.empurrar).
 
    Enquanto o dedo está no mundo, as pétalas no ar e os vaga-lumes abrem
    caminho em volta dele, devagar, e voltam sem pressa quando ele sai
    (petalas.fugir). Soltar o dedo ainda solta cinco pétalas do ponto tocado
    (no movimento reduzido a própria rajada solta menos e a fuga é mais curta).
+   O dedo que se move também empurra as pétalas com física, com a força da
+   velocidade dele, e cada toque no fundo leva todas as pétalas ao próximo tom
+   da paleta (petalas.trocarCor).
    Com WebGL, o raio do olho até o dedo cruza o plano do dedo, rente ao chão, e
    a rajada nasce ali; tocar acima do horizonte, ou longe, já na névoa, não
    solta nada. Sem WebGL, a rajada nasce do próprio ponto da tela, só nos 45%
@@ -46,9 +50,12 @@ export function ligarToque({ mundo, inventario, pergaminho }) {
     && !(e.target instanceof Element && e.target.closest(INTERATIVO));
 
   // Lido no toque, não na criação: as pétalas podem ainda não existir.
-  function fugir(e) {
+  // comFuga falso = o mouse só passando: empurra, mas não abre a fuga.
+  function fugir(e, comFuga = true) {
     if (!mundo.ok) return;
-    mundo.petalas?.fugir?.(e ? pxParaNdc(e.clientX, e.clientY, mundo.tamanho.largura, mundo.tamanho.altura) : null);
+    const ndc = e ? pxParaNdc(e.clientX, e.clientY, mundo.tamanho.largura, mundo.tamanho.altura) : null;
+    if (comFuga) mundo.petalas?.fugir?.(ndc);
+    mundo.petalas?.empurrar?.(ndc);
   }
 
   function soltar(e) {
@@ -83,6 +90,10 @@ export function ligarToque({ mundo, inventario, pergaminho }) {
   }, { passive: true, capture: true });
   // O dedo arrastando leva a fuga junto; se a cena mudou no meio, ela termina.
   window.addEventListener('pointermove', (e) => {
+    if (aperto === null && e.pointerType === 'mouse') {
+      mundo.petalas?.empurrar && fugir(livre(e) ? e : null, false);
+      return;
+    }
     if (e.pointerId !== aperto) return;
     if (livre(e)) fugir(e);
     else largar();
@@ -95,6 +106,8 @@ export function ligarToque({ mundo, inventario, pergaminho }) {
   window.addEventListener('pointerup', (e) => {
     if (e.pointerId !== aperto) return;
     largar();
-    if (livre(e)) soltar(e);
+    if (!livre(e)) return;
+    mundo.petalas?.trocarCor?.();
+    soltar(e);
   }, passivo);
 }

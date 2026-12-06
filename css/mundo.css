@@ -168,6 +168,51 @@ html:has(#acoes > :not(.alvo-carta)) .fundo-veu-baixo { opacity: 1; }
   background-repeat: no-repeat;
   mix-blend-mode: screen;
 }
+/* Depois da carta do filme o céu apaga: preto no alto, a alameda ainda acesa embaixo. */
+.fundo-hora-breu { background: linear-gradient(var(--noite-funda) 0 36%, transparent 96%); }
+
+/* Os meteoros sobre a foto: cada <i> é uma rota inclinada; o primeiro <b> é o
+   meteoro, que segue reto, e o segundo é o pedaço que se solta no meio do
+   caminho. Só transform e opacity; parados enquanto o breu não chega. */
+.fundo-meteoro {
+  position: absolute;
+  width: 0; height: 0;
+  transform: rotate(var(--queda));
+}
+.fundo-meteoro-a { left: -6%; top: 5%; --queda: 31deg; --ciclo: 7.3s; --espera: -5s; }
+.fundo-meteoro-b { left: 106%; top: 12%; --queda: 146deg; --ciclo: 11.9s; --espera: -3s; }
+.fundo-meteoro > b {
+  position: absolute;
+  right: 0; top: -1px;
+  width: 24vmin; height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--luar-suave) 70%, var(--branco));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fundo-meteoro var(--ciclo) linear var(--espera) infinite paused;
+}
+.fundo-meteoro > b + b {
+  width: 15vmin;
+  animation-name: fundo-meteoro-pedaco;
+}
+#mundo-fundo.fundo-breu .fundo-meteoro > b { animation-play-state: running; }
+/* A travessia ocupa o começo do ciclo; o resto é o céu vazio até o próximo. */
+@keyframes fundo-meteoro {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  3% { opacity: 0.95; }
+  21% { opacity: 0.8; }
+  28%, 100% { transform: translate3d(118vmin, 0, 0); opacity: 0; }
+}
+@keyframes fundo-meteoro-pedaco {
+  0%, 13.9% { transform: translate3d(59vmin, 0, 0); opacity: 0; }
+  15% { opacity: 0.8; }
+  21% { opacity: 0.5; }
+  26%, 100% { transform: translate3d(104vmin, 9vmin, 0); opacity: 0; }
+}
+/* Versão calma: um só, raro e lento, que não se parte. */
+html.reduzido .fundo-meteoro-a { --ciclo: 34s; --espera: -30s; }
+html.reduzido .fundo-meteoro-b,
+html.reduzido .fundo-meteoro > b + b { display: none; }
 
 /* ---- O mundo leve (sem WebGL) ---------------------------------------------------------- */
 #mundo-leve { contain: strict; }

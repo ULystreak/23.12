@@ -12,17 +12,24 @@
             dentro do vertex shader; a CPU só manda uniforms.
      CHAO   as pétalas já caídas, deitadas, com uma sombra de contato mínima.
             São elas que dão o horizonte.
-     SOLTA  poucas, simuladas na CPU: as rajadas (o dedo, o lacre) e as cinco
-            protagonistas que cruzam a lente na abertura.
+     SOLTA  poucas, simuladas na CPU: as cinco protagonistas que cruzam a lente
+            na abertura e os CORPOS, pétalas com física própria (as rajadas do
+            dedo e do lacre, e as que nascem onde o ponteiro atravessa a chuva).
+            Um corpo cai com o arrasto do ar, bate nos outros (círculos numa
+            grade no chão), pousa, empilha em montinhos e dorme; o ponteiro
+            que passa o empurra com a velocidade que tiver (empurrar).
+   Cada toque no fundo leva TODAS as pétalas ao próximo tom da paleta
+   (trocarCor): só os uniforms de cor mudam, em 0,6 s.
    O fragment desenha cada pétala por distância com sinal (SDF) e espalha a luz
    pelo círculo de confusão, que só depende da distância ao plano de foco: perto
    do foco, nítida e com nervura; longe dele, uma mancha macia de luz.
 
    API: definirDensidade, luzDaHora, definirFoco, definirAbertura, definirTempo,
    protegerRetangulo, comecar, protagonistas, preparar, rajada, magia, fugir,
-   atualizar(dt) e dispose. Sem WebGL este arquivo não roda: js/mundo/leve.js
-   dá a mesma API (sem luzDaHora, definirAbertura, definirTempo, magia, fugir
-   nem preparar; quem chama usa ?.).
+   empurrar, trocarCor, atualizar(dt) e dispose. Sem WebGL este arquivo não
+   roda: js/mundo/leve.js dá a mesma API (sem luzDaHora, definirAbertura,
+   definirTempo, magia, fugir, empurrar, trocarCor nem preparar; quem chama
+   usa ?.).
    ========================================================================== */
 
 import { clamp, amortecer, semente } from '../nucleo/util.js';
@@ -56,6 +63,30 @@ const MAX_CHAO = Math.ceil(QUANTIDADE.alto.chao * FOLGA_TELA_LARGA);
 const ESTOQUE_RAJADA = 96;
 const PROTAGONISTAS = 5;
 const TOTAL_SOLTAS = ESTOQUE_RAJADA + PROTAGONISTAS;
+
+// Corpos com física ao mesmo tempo, por nível (cabem no estoque das rajadas).
+const CORPOS = { alto: 90, medio: 60, baixo: 36 };
+// O chão dos corpos, logo acima das pétalas caídas (y = 0,012 m).
+const PISO = 0.02;
+// Grade de colisão no plano do chão: a célula cobre o maior diâmetro (0,085 m).
+const CELULA = 0.1;
+const BALDES = 256;
+// A pétala deitada é um disco, não uma bola: na vertical o círculo de colisão
+// é achatado, e o montinho sobe em camadas de ~2 cm.
+const ACHATA = 2.4;
+// Um corpo dormindo só acorda com batida acima disto (m/s): a que cai devagar
+// pousa em cima sem desmanchar o monte.
+const ACORDA = 0.9;
+// A paleta do toque: [miolo A, borda A, miolo B, borda B, contraluz]. A sakura
+// de sempre primeiro; depois pêssego, lilás, branco-luar e o vermelho do fio.
+const PALETA = [
+  ['#c96f8c', '#f2b6c6', '#c4728c', '#f7c3cd', '#ffbccb'],
+  ['#d08462', '#f6c8a6', '#cc8a6c', '#f9d3b6', '#ffd2b0'],
+  ['#9478c0', '#d2bdf0', '#9a80be', '#dbc9f4', '#e2ccff'],
+  ['#aab2d0', '#eceffa', '#b0b8d4', '#f3f5fd', '#f1f4ff'],
+  ['#b8475a', '#ec8e98', '#b44c60', '#f09aa3', '#ffa9b0'],
+];
+const TROCA_COR = 0.6; // s
 
 const FOCO_PADRAO = 3;
 const ALTURA_CAIXA = 5.6;
@@ -784,12 +815,39 @@ export function criarPetalas(mundo, amb = mundo.amb) {
   const forcaDedo = reduzido ? 0.4 : 1;
   const posCamera = new THREE.Vector3();
   const meia = { x: 0, y: 0 };
+  // O ponteiro que empurra os corpos: a posição em NDC e a anterior, para a
+  // velocidade. Na versão calma o empurrão é mínimo e nenhum corpo nasce dele.
+  let ponteiro = null;
+  const ponteiroPos = { x: 0, y: 0 };
+  let amostra = false;
+  let temAnterior = false;
+  let antX = 0;
+  let antY = 0;
+  let parado = 0;
+  let percurso = 0;
+  const forcaEmpurrao = reduzido ? 0.12 : 1;
+  const nascente = new THREE.Vector3();
+  // Os corpos andam com o chão da alameda (mundo.deriva), como a chuva.
+  let derivaAnterior = mundo.deriva || 0;
+  let passoDeriva = 0;
+  // Algum buffer das soltas mudou neste quadro (com todas dormindo, nada sobe).
+  let sujo = false;
+  const baldes = new Int16Array(BALDES);
+  const proximo = new Int16Array(ESTOQUE_RAJADA);
+  // As cinco tintas e a troca de tom em andamento.
+  const paleta = PALETA.map((linha) => linha.map((cor) => new THREE.Color(cor)));
+  const tintas = [comuns.uCorBaseA, comuns.uCorBordaA, comuns.uCorBaseB, comuns.uCorBordaB, comuns.uCorLuz];
+  const corDe = tintas.map((u) => u.value.clone());
+  let tom = 0;
+  let corK = 1;
 
   const soltas = Array.from({ length: TOTAL_SOLTAS }, (_, i) => ({
     viva: false, idade: 0, vida: 1,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, queda: 0, fase: 0,
     guinada: 0, incl: 0, rol: 0, vGuinada: 0, vIncl: 0, vInclFinal: 0,
     tam: 0, tom: 0, forma: 0, extra: 1,
+    // Física dos corpos: raio de colisão, apoio no quadro, sono.
+    raio: 0, apoiada: false, quieto: 0, dorme: false, pousou: false,
     // Só as protagonistas têm roteiro; o caminho é fixado quando elas entram.
     roteiro: null,
     fixado: false,
@@ -827,7 +885,8 @@ export function criarPetalas(mundo, amb = mundo.amb) {
   function pegarSolta() {
     let escolhida = 0;
     let maisVelha = -Infinity;
-    for (let i = 0; i < ESTOQUE_RAJADA; i++) {
+    const teto = CORPOS[amb?.nivel] || CORPOS.medio;
+    for (let i = 0; i < teto; i++) {
       const s = soltas[i];
       if (!s.viva) return s;
       const k = s.idade / s.vida;
@@ -862,21 +921,245 @@ export function criarPetalas(mundo, amb = mundo.amb) {
   function morrer(i, s) {
     s.viva = false;
     aSolta.array[i * 4 + 1] = 0;
+    sujo = true;
+  }
+
+  // Um corpo novo no ar. A ordem dos sorteios é a de sempre da rajada.
+  function lancar(s, x, y, z, vx, vy, vz, forca) {
+    s.viva = true;
+    s.roteiro = null;
+    s.idade = 0;
+    s.x = x;
+    s.y = y;
+    s.z = z;
+    s.vx = vx;
+    s.vy = vy;
+    s.vz = vz;
+    s.vida = entre(7, 12);
+    s.queda = entre(0.35, 0.6) * ritmo;
+    s.fase = sorte() * Math.PI * 2;
+    s.guinada = sorte() * Math.PI * 2;
+    s.incl = sorte() * Math.PI * 2;
+    s.rol = sorte() * Math.PI * 2;
+    s.vGuinada = entre(-1.2, 1.2);
+    s.vIncl = entre(5, 11) * (sorte() < 0.5 ? -1 : 1) * forca;
+    s.vInclFinal = (sorte() < 0.4 ? entre(1.2, 3) : entre(0.1, 0.5)) * Math.sign(s.vIncl);
+    s.tam = entre(0.046, 0.085);
+    s.tom = sorte();
+    s.forma = sorte();
+    s.extra = 1;
+    s.raio = s.tam * 0.5;
+    s.apoiada = false;
+    s.quieto = 0;
+    s.dorme = false;
+    s.pousou = false;
+  }
+
+  /* ---- física dos corpos ---- */
+
+  const balde = (cx, cz) => ((cx * 73856093) ^ (cz * 19349663)) & (BALDES - 1);
+
+  function montarGrade() {
+    baldes.fill(-1);
+    for (let i = 0; i < ESTOQUE_RAJADA; i++) {
+      const s = soltas[i];
+      if (!s.viva) continue;
+      const b = balde(Math.floor(s.x / CELULA), Math.floor(s.z / CELULA));
+      proximo[i] = baldes[b];
+      baldes[b] = i;
+    }
+  }
+
+  // O corpo acordado `a` contra os vizinhos das nove células em volta. Par de
+  // acordados: cada um cede metade e trocam o impulso; contra quem dorme, só
+  // `a` cede (e o outro acorda se a batida for forte).
+  function colidir(i, a) {
+    const cx = Math.floor(a.x / CELULA);
+    const cz = Math.floor(a.z / CELULA);
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        for (let j = baldes[balde(cx + ox, cz + oz)]; j >= 0; j = proximo[j]) {
+          if (j === i) continue;
+          const b = soltas[j];
+          // Par de acordados: resolve só quem tem o índice menor.
+          if (!b.dorme && j < i) continue;
+          const dx = a.x - b.x;
+          const dy = (a.y - b.y) * ACHATA;
+          const dz = a.z - b.z;
+          const soma = a.raio + b.raio;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= soma * soma || d2 < 1e-10) continue;
+          const d = Math.sqrt(d2);
+          const nx = dx / d;
+          const ny = dy / d;
+          const nz = dz / d;
+          // 0,6 do que falta por quadro: o monte assenta sem tremer.
+          const falta = (soma - d) * 0.6;
+          const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny + (a.vz - b.vz) * nz;
+          if (b.dorme && vn < -ACORDA) {
+            b.dorme = false;
+            b.quieto = 0;
+          }
+          if (b.dorme) {
+            a.x += nx * falta;
+            a.y += (ny * falta) / ACHATA;
+            a.z += nz * falta;
+            if (vn < 0) {
+              a.vx -= vn * nx * 1.1;
+              a.vy -= vn * ny * 1.1;
+              a.vz -= vn * nz * 1.1;
+            }
+          } else {
+            const m = falta * 0.5;
+            a.x += nx * m;
+            a.y += (ny * m) / ACHATA;
+            a.z += nz * m;
+            b.x -= nx * m;
+            b.y -= (ny * m) / ACHATA;
+            b.z -= nz * m;
+            if (vn < 0) {
+              const k = -0.65 * vn;
+              a.vx += k * nx;
+              a.vy += k * ny;
+              a.vz += k * nz;
+              b.vx -= k * nx;
+              b.vy -= k * ny;
+              b.vz -= k * nz;
+            }
+          }
+          if (ny > 0.45) a.apoiada = true;
+          else if (ny < -0.45 && !b.dorme) b.apoiada = true;
+        }
+      }
+    }
+  }
+
+  // Um corpo nasce onde o ponteiro atravessa a chuva, já com a velocidade dele.
+  function nascerNoPonteiro(vx, vy, p00, p11) {
+    let prof = entre(1.4, 3.4);
+    nascente.set((ponteiro.x * prof) / p00 + entre(-0.06, 0.06), (ponteiro.y * prof) / p11 + entre(-0.06, 0.06), -prof)
+      .applyMatrix4(camera.matrixWorld);
+    // Apontando para o chão: nasce no mesmo raio, logo acima dele (ou não nasce,
+    // se ficaria rente à lente).
+    if (nascente.y < 0.08 && posCamera.y > 0.08) {
+      const k = (posCamera.y - 0.08) / (posCamera.y - nascente.y);
+      prof *= k;
+      if (prof < 0.9) return;
+      nascente.lerpVectors(posCamera, nascente, k);
+    }
+    let wx = ((vx * prof) / p00) * 0.6;
+    let wy = ((vy * prof) / p11) * 0.6;
+    const w = Math.hypot(wx, wy);
+    if (w > 2.5) {
+      wx *= 2.5 / w;
+      wy *= 2.5 / w;
+    }
+    const m = camera.matrixWorld.elements;
+    lancar(
+      pegarSolta(), nascente.x, nascente.y, nascente.z,
+      m[0] * wx + m[4] * wy + entre(-0.2, 0.2),
+      m[1] * wx + m[5] * wy + entre(0, 0.3),
+      m[2] * wx + m[6] * wy + entre(-0.2, 0.2),
+      0.7,
+    );
+    vivas += 1;
+    malhaSoltas.visible = true;
+  }
+
+  // dt cru: a velocidade do ponteiro é a da mão dela, não a do tempo lento.
+  function atualizarPonteiro(dt) {
+    if (!ponteiro) return;
+    parado += dt;
+    if (!amostra) {
+      // Parou (ou saiu da janela): a próxima amostra recomeça a medida.
+      if (parado > 0.12) temAnterior = false;
+      return;
+    }
+    amostra = false;
+    const tempo = Math.max(parado, 1 / 120);
+    parado = 0;
+    if (!temAnterior) {
+      antX = ponteiro.x;
+      antY = ponteiro.y;
+      temAnterior = true;
+      return;
+    }
+    const p00 = camera.projectionMatrix.elements[0];
+    const p11 = camera.projectionMatrix.elements[5];
+    const aspecto = p11 / p00;
+    // NDC por segundo; a rapidez é medida com x na escala de y.
+    let vx = (ponteiro.x - antX) / tempo;
+    let vy = (ponteiro.y - antY) / tempo;
+    antX = ponteiro.x;
+    antY = ponteiro.y;
+    let rapidez = Math.hypot(vx * aspecto, vy);
+    if (rapidez < 0.25) return;
+    if (rapidez > 5) {
+      vx *= 5 / rapidez;
+      vy *= 5 / rapidez;
+      rapidez = 5;
+    }
+
+    // Empurra quem está por baixo dele na tela, cada um na sua profundidade.
+    const e = camera.matrixWorldInverse.elements;
+    const m = camera.matrixWorld.elements;
+    for (let i = 0; i < ESTOQUE_RAJADA; i++) {
+      const s = soltas[i];
+      if (!s.viva) continue;
+      const prof = -(e[2] * s.x + e[6] * s.y + e[10] * s.z + e[14]);
+      if (prof < 0.3) continue;
+      const dx = ((p00 * (e[0] * s.x + e[4] * s.y + e[8] * s.z + e[12])) / prof - ponteiro.x) * aspecto;
+      const dy = (p11 * (e[1] * s.x + e[5] * s.y + e[9] * s.z + e[13])) / prof - ponteiro.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 0.14) continue;
+      const k = Math.exp(-d2 / 0.045) * forcaEmpurrao;
+      if (k < 0.04) continue;
+      // A velocidade do ponteiro em m/s nesta profundidade, com teto.
+      let wx = (vx * prof) / p00;
+      let wy = (vy * prof) / p11;
+      const w = Math.hypot(wx, wy);
+      if (w > 3) {
+        wx *= 3 / w;
+        wy *= 3 / w;
+      }
+      const mistura = Math.min(1, k * 0.7);
+      s.vx += ((m[0] * wx + m[4] * wy) * 0.7 - s.vx) * mistura;
+      // Um tanto para cima: a que estava no chão salta em vez de só deslizar.
+      s.vy += ((m[1] * wx + m[5] * wy) * 0.7 + 0.5 - s.vy) * mistura;
+      s.vz += ((m[2] * wx + m[6] * wy) * 0.7 - s.vz) * mistura;
+      s.vIncl += (dx < 0 ? -7 : 7) * k;
+      s.dorme = false;
+      s.apoiada = false;
+      s.quieto = 0;
+      s.vida = Math.max(s.vida, s.idade + 8);
+    }
+
+    if (reduzido) return;
+    percurso += rapidez * tempo;
+    if (percurso > 0.2) {
+      percurso = 0;
+      nascerNoPonteiro(vx, vy, p00, p11);
+    }
   }
 
   // dt aqui é o passo do relógio (já com o tempo lento e o ritmo), não o dt cru.
   function atualizarSoltas(dt) {
-    const assenta = 1 - Math.exp(-1.9 * dt);
-    const converge = 1 - Math.exp(-1.1 * dt);
+    // Passo da física com teto: um quadro perdido não atravessa o chão nem o monte.
+    const h = Math.min(dt, 0.034);
+    const assenta = 1 - Math.exp(-1.9 * h);
+    const converge = 1 - Math.exp(-1.1 * h);
+    const atrito = Math.exp(-10 * h);
+    const deita = 1 - atrito;
     const vento = uChuva.uVento.value;
     let n = 0;
+    let acordadas = 0;
     for (let i = 0; i < TOTAL_SOLTAS; i++) {
       const s = soltas[i];
       if (!s.viva) continue;
       s.idade += dt;
-      let alfa;
 
       if (s.roteiro) {
+        sujo = true;
         if (s.idade < 0) {
           // Ainda esperando a vez dela.
           n += 1;
@@ -901,33 +1184,91 @@ export function criarPetalas(mundo, amb = mundo.amb) {
         s.z = s.partida.z + (s.chegada.z - s.partida.z) * k;
         s.guinada += s.vGuinada * dt;
         s.incl += s.vIncl * dt;
-        alfa = clamp(k / 0.14) * clamp((1 - k) / 0.14);
+        n += 1;
+        escrever(i, s, clamp(k / 0.14) * clamp((1 - k) / 0.14));
+        continue;
+      }
+
+      // Corpo: a gravidade suave e o arrasto do ar são a mesma conta (a
+      // velocidade tende à de queda e à do vento).
+      s.z += passoDeriva;
+      if (s.idade >= s.vida || s.z > posCamera.z + 0.4) {
+        morrer(i, s);
+        continue;
+      }
+      n += 1;
+      if (s.dorme) continue;
+      acordadas += 1;
+      const noChao = s.apoiada;
+      s.apoiada = false;
+      if (noChao) {
+        // Pousada (no chão ou em cima de outra): o atrito a segura e ela deita.
+        s.vx *= atrito;
+        s.vz *= atrito;
+        s.vGuinada *= atrito;
+        s.vIncl = 0;
+        s.incl += (Math.round(s.incl / Math.PI) * Math.PI + (s.forma - 0.5) * 0.3 - s.incl) * deita;
       } else {
         // Sai rodopiando no impulso, depois assenta no vento e cai balançando.
         const bal = Math.sin(s.idade * 1.3 + s.fase) * 0.18 * clamp(s.idade - 0.6);
         s.vx += (vento.x + bal - s.vx) * assenta;
-        s.vy += (-s.queda - s.vy) * assenta;
         s.vz += (vento.y - s.vz) * assenta;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
         s.vIncl += (s.vInclFinal - s.vIncl) * converge;
-        s.guinada += s.vGuinada * dt;
-        s.incl += s.vIncl * dt;
-        if (s.idade >= s.vida || s.y < 0.03 || s.z > posCamera.z + 0.4) {
-          morrer(i, s);
-          continue;
-        }
-        alfa = clamp(s.idade / 0.12) * clamp((s.vida - s.idade) / 1.6) * clamp((s.y - 0.03) / 0.3);
+        s.incl += s.vIncl * h;
       }
-
-      n += 1;
-      escrever(i, s, alfa);
+      s.vy += (-s.queda - s.vy) * assenta;
+      s.x += s.vx * h;
+      s.y += s.vy * h;
+      s.z += s.vz * h;
+      s.guinada += s.vGuinada * h;
+      if (s.y <= PISO) {
+        s.y = PISO;
+        if (s.vy < 0) s.vy *= -0.15;
+        s.apoiada = true;
+      }
     }
+
+    if (acordadas > 0) {
+      montarGrade();
+      for (let i = 0; i < ESTOQUE_RAJADA; i++) {
+        const s = soltas[i];
+        if (s.viva && !s.dorme) colidir(i, s);
+      }
+    }
+
+    for (let i = 0; i < ESTOQUE_RAJADA; i++) {
+      const s = soltas[i];
+      if (!s.viva) continue;
+      const parada = s.dorme;
+      if (!parada) {
+        // Lenta e apoiada por 0,4 s: dorme, e daí em diante não custa nada.
+        if (s.vx * s.vx + s.vz * s.vz > 0.012 || Math.abs(s.vy) > 0.25) s.quieto = 0;
+        else if (s.apoiada) s.quieto += h;
+        if (s.quieto > 0.4) {
+          s.dorme = true;
+          s.vx = 0;
+          s.vy = 0;
+          s.vz = 0;
+          // No primeiro pouso ganha tempo de monte antes de se desfazer.
+          if (!s.pousou) {
+            s.pousou = true;
+            s.vida = Math.max(s.vida, s.idade + entre(14, 22));
+          }
+        }
+      }
+      const resto = s.vida - s.idade;
+      if (parada && passoDeriva === 0 && resto > 1.6) continue;
+      escrever(i, s, clamp(s.idade / 0.12) * clamp(resto / 1.6));
+      sujo = true;
+    }
+
     vivas = n;
-    aPos.needsUpdate = true;
-    aGiro.needsUpdate = true;
-    aSolta.needsUpdate = true;
+    if (sujo) {
+      sujo = false;
+      aPos.needsUpdate = true;
+      aGiro.needsUpdate = true;
+      aSolta.needsUpdate = true;
+    }
   }
 
   /* ---- proteção da frase e da carta ---- */
@@ -971,6 +1312,10 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     }
 
     const deriva = mundo.deriva || 0;
+    passoDeriva = deriva - derivaAnterior;
+    derivaAnterior = deriva;
+    // Um salto (a cena recomeçou a alameda) não arrasta os corpos.
+    if (Math.abs(passoDeriva) > 2) passoDeriva = 0;
     uChuva.uTempo.value = relogio;
     uChuva.uDeriva.value = deriva;
     uChao.uDeriva.value = deriva;
@@ -1020,7 +1365,15 @@ export function criarPetalas(mundo, amb = mundo.amb) {
       uVaga.uMaxPx.value = Math.min(buffer.y * 0.08, 140);
     }
 
+    // A troca de tom: as cinco tintas vão juntas à próxima cor da paleta.
+    if (corK < 1) {
+      corK = Math.min(1, corK + dt / TROCA_COR);
+      const k = corK * corK * (3 - 2 * corK);
+      for (let i = 0; i < tintas.length; i++) tintas[i].value.lerpColors(corDe[i], paleta[tom][i], k);
+    }
+
     atualizarProtecao(dt);
+    atualizarPonteiro(dt);
 
     if (vivas > 0) atualizarSoltas(passo);
     else if (malhaSoltas.visible) malhaSoltas.visible = false;
@@ -1121,31 +1474,15 @@ export function criarPetalas(mundo, amb = mundo.amb) {
       const pedido = Math.max(0, Math.floor(Number(n) || 0));
       const quantas = Math.min(reduzido ? Math.ceil(pedido / 3) : pedido, ESTOQUE_RAJADA);
       for (let i = 0; i < quantas; i++) {
-        const s = pegarSolta();
         const angulo = sorte() * Math.PI * 2;
         const impulso = entre(0.5, 1.9) * forca;
-        s.viva = true;
-        s.roteiro = null;
-        s.idade = 0;
-        s.x = posMundo.x;
-        s.y = Number(posMundo.y) || 0;
-        s.z = Number(posMundo.z) || 0;
-        s.vx = Math.cos(angulo) * impulso;
-        s.vy = Math.sin(angulo) * impulso * 0.8 + 0.7 * forca;
-        s.vz = entre(0.3, 1.5) * forca;
-        s.vida = entre(7, 12);
-        s.queda = entre(0.35, 0.6) * ritmo;
-        s.fase = sorte() * Math.PI * 2;
-        s.guinada = sorte() * Math.PI * 2;
-        s.incl = sorte() * Math.PI * 2;
-        s.rol = sorte() * Math.PI * 2;
-        s.vGuinada = entre(-1.2, 1.2);
-        s.vIncl = entre(5, 11) * (sorte() < 0.5 ? -1 : 1) * forca;
-        s.vInclFinal = (sorte() < 0.4 ? entre(1.2, 3) : entre(0.1, 0.5)) * Math.sign(s.vIncl);
-        s.tam = entre(0.046, 0.085);
-        s.tom = sorte();
-        s.forma = sorte();
-        s.extra = 1;
+        lancar(
+          pegarSolta(), posMundo.x, Math.max(Number(posMundo.y) || 0, PISO), Number(posMundo.z) || 0,
+          Math.cos(angulo) * impulso,
+          Math.sin(angulo) * impulso * 0.8 + 0.7 * forca,
+          entre(0.3, 1.5) * forca,
+          forca,
+        );
       }
       if (quantas > 0) {
         vivas += quantas;
@@ -1179,6 +1516,30 @@ export function criarPetalas(mundo, amb = mundo.amb) {
       dedoPos.x = x;
       dedoPos.y = y;
       dedo = dedoPos;
+    },
+
+    // ndc: {x, y} do ponteiro que se move (js/mundo/toque.js), ou null quando
+    // ele sai. Os corpos por baixo dele levam a velocidade que ele tiver, e
+    // onde ele atravessa a chuva nascem corpos novos.
+    empurrar(ndc) {
+      const x = Number(ndc?.x);
+      const y = Number(ndc?.y);
+      if (!ndc || !Number.isFinite(x + y)) {
+        ponteiro = null;
+        temAnterior = false;
+        return;
+      }
+      ponteiroPos.x = x;
+      ponteiroPos.y = y;
+      ponteiro = ponteiroPos;
+      amostra = true;
+    },
+
+    // Todas as pétalas (chuva, chão e soltas) vão ao próximo tom da paleta.
+    trocarCor() {
+      corDe.forEach((cor, i) => cor.copy(tintas[i].value));
+      tom = (tom + 1) % paleta.length;
+      corK = 0;
     },
 
     atualizar,

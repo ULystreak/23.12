@@ -114,6 +114,12 @@ export function criarFundo({ amb, antesDe } = {}) {
   const camadaTarde = camada('fundo-hora fundo-hora-tarde');
   const camadaNoite = camada('fundo-hora fundo-hora-noite');
   const camadaCometa = camada('fundo-hora fundo-hora-cometa');
+  // Depois da carta do filme: o céu preto por cima da foto e dois meteoros em
+  // CSS (cada um com o pedaço que se solta), que só correm com o breu na tela.
+  const camadaBreu = camada('fundo-hora fundo-hora-breu');
+  const meteoro = (classe) => el('i', `fundo-meteoro ${classe}`, [el('b'), el('b')]);
+  const camadaMeteoros = el('div', { class: 'fundo-hora fundo-meteoros', style: { opacity: '0' } }, [meteoro('fundo-meteoro-a'), meteoro('fundo-meteoro-b')]);
+  let comBreu = false;
 
   const raiz = el('div', { id: 'mundo-fundo', 'aria-hidden': 'true' }, [
     fotos[0].quadro,
@@ -121,6 +127,8 @@ export function criarFundo({ amb, antesDe } = {}) {
     nevoa,
     camadaTarde,
     camadaNoite,
+    camadaBreu,
+    camadaMeteoros,
     camadaCometa,
     el('div', 'fundo-veu fundo-veu-alto'),
     el('div', 'fundo-veu fundo-veu-baixo'),
@@ -161,6 +169,13 @@ export function criarFundo({ amb, antesDe } = {}) {
     por(camadaTarde, 0.25 * (1 - acesas));
     // Multiplicada: até ~0,5 a noite aprofunda o anil sem apagar a luz das lanternas.
     por(camadaNoite, p <= 2 ? 0 : (p - 2) * 0.25);
+    const breu = clamp(Number(e?.breu) || 0);
+    por(camadaBreu, 0.92 * breu);
+    por(camadaMeteoros, breu);
+    if (breu > 0.05 !== comBreu) {
+      comBreu = !comBreu;
+      raiz.classList.toggle('fundo-breu', comBreu);
+    }
     const k = clamp((noite - 0.2) / 0.8);
     if (k > 0 && !cometaPintado) {
       cometaPintado = true;

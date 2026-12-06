@@ -200,6 +200,53 @@ function texturaRuido(THREE, anisotropia) {
 }
 
 /**
+ * Casca 256 × 512 em ladrilho, tirada do ruído (uma vez, sem outra conta de
+ * fbm). R: relevo das placas (cristas claras, sulcos verticais tortos e as
+ * rachas que as quebram); G: tom; B: líquen e musgo; A: o fundo dos sulcos.
+ * O ruído só entra em múltiplos inteiros de x e de y/2: assim fecha o ladrilho.
+ */
+function texturaCasca(THREE, ruido, anisotropia) {
+  const N = 256;
+  const A = 512;
+  const SULCOS = 9; // por volta do ladrilho
+  const fonte = ruido.image.data;
+  const px = (x, y, c) => fonte[((((y % N) + N) % N) * N + (((x % N) + N) % N)) * 4 + c] / 255;
+  const am = (x, y, c) => {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = x - x0;
+    const ty = y - y0;
+    return lerp(lerp(px(x0, y0, c), px(x0 + 1, y0, c), tx), lerp(px(x0, y0 + 1, c), px(x0 + 1, y0 + 1, c), tx), ty);
+  };
+  const dados = new Uint8Array(N * A * 4);
+  for (let y = 0; y < A; y++) {
+    for (let x = 0; x < N; x++) {
+      const torto = am(x, y / 2, 0) - 0.5;
+      const fino = am(x * 2, y / 2, 1) - 0.5;
+      const f = (x / N) * SULCOS + torto * 1.9 + fino * 0.5;
+      const crista = Math.abs(f - Math.floor(f) - 0.5) * 2; // 0 no fundo do sulco, 1 no meio da placa
+      const placa = suave(crista / 0.45);
+      const racha = (1 - suave(am(x, y, 3) / 0.14)) * placa;
+      const grao = am(x * 3, y, 1);
+      const o = (y * N + x) * 4;
+      dados[o] = Math.round(clamp(placa * (0.7 + 0.3 * grao) - 0.4 * racha) * 255);
+      dados[o + 1] = Math.round(clamp(0.5 + torto * 0.9 + fino * 0.35) * 255);
+      dados[o + 2] = Math.round(suave((am(x, y / 2 + 77, 0) * 0.6 + am(x * 2, y + 31, 1) * 0.4 - 0.5) / 0.25) * 255);
+      dados[o + 3] = Math.round(clamp(1 - suave(crista / 0.3) + 0.6 * racha) * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(dados, N, A, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, anisotropia);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
  * Atlas de flores 2048 × 1024: 4 × 2 ladrilhos de 512 px, desenhados em
  * coordenadas de 256. A ordem das chamadas ao gerador é o atlas: mudar a
  * ordem muda tudo. Ladrilhos 0–2: massas de flor; 3, 4: cachos; 7: raminho;
@@ -724,7 +771,10 @@ function gerarCerejeira(THREE, s, nCartoes) {
     const cor = [lerp(1.0, 0.98, v), lerp(0.92, 0.7, v), lerp(0.95, 0.82, v)];
     const alto = (c.y - ymin) / Math.max(1e-3, ymax - ymin);
     const fora = Math.hypot(c.x - cx, c.z - cz) / foraMax;
-    const ao = clamp(0.06 + 0.5 * clamp(alto) + 0.22 * clamp(fora) + 0.26 * no.t + (rc() - 0.5) * 0.14);
+    // Oclusão: o miolo da copa e o que fica junto ao alto do tronco (onde as
+    // pernadas se juntam) recebem menos céu.
+    const junto = lerp(0.55, 1, suave(c.distanceTo(topo) / 1.7));
+    const ao = clamp((0.04 + 0.46 * clamp(alto) + 0.28 * clamp(fora) + 0.26 * no.t + (rc() - 0.5) * 0.14) * junto);
     cartao(cartoes, c, tam, tam, ex, ey, lad, cor, ao, no.flex + 0.35, no.flex + 0.45, 0.72);
   }
 
@@ -1010,11 +1060,20 @@ vec3 fundo(vec3 d) {
 }
 
 // Névoa exponencial com expoente 1,45: 0,26 a 10 m, 0,55 a 20 m, 0,93 a 45 m.
+// Rente ao chão ela pesa até 22% mais (pela altura média do raio) e nunca
+// fica mais rala que antes: o lugar onde as árvores nascem segue escondido.
+// Antes de sumir, o longe perde contraste e azula (perspectiva aérea).
 vec3 nevoar(vec3 c, vec3 d) {
   float dist = length(d);
-  float f = 1.0 - exp(-pow(dist * uDens, 1.45));
+  float baixa = 1.0 - smoothstep(0.0, 4.5, camA.y + 0.5 * d.y);
+  float f = 1.0 - exp(-pow(dist * uDens * (1.0 + 0.22 * baixa), 1.45));
+  float longe = smoothstep(6.0, 30.0, dist) * 0.36;
+  c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), uNevoa, 0.3) * vec3(0.9, 0.97, 1.13), longe);
   return mix(c, fundo(d / max(dist, 0.001)), f);
 }
+// O luar: frio, de cima e de trás (de onde ela vai), só para o contorno.
+const vec3 LUAR = vec3(0.336, 0.72, -0.607);
+vec3 luar() { return mix(uLuz, vec3(0.5, 0.62, 0.95), 0.6) * 0.3; }
 vec3 aquecer(vec3 c, vec3 q) { return c * (uLuz + q); }
 vec3 acabar(vec3 c) { return mix(NOITE, c, uSurgir); }
 
@@ -1032,7 +1091,18 @@ float poca(vec3 d, float r2) {
   float q = 1.0 + dot(d, d) / r2;
   return 1.0 / (q * q);
 }
+// COM_DIRECAO (tronco e copa): além de quanto, de onde a luz vem. dirQuente é
+// a soma das direções para as chamas, pesada pela luz de cada uma.
+#ifdef COM_DIRECAO
+vec3 dirQuente;
+#define SOMAR_DIRECAO(v, w) dirQuente += (v) * ((w) * inversesqrt(dot(v, v) + 0.01));
+#else
+#define SOMAR_DIRECAO(v, w)
+#endif
 vec3 luzQuente(vec3 p) {
+#ifdef COM_DIRECAO
+  dirQuente = vec3(0.0, -0.001, 0.0);
+#endif
   if (uLanternas < 0.001 && uPassoLuz < 0.001) return vec3(0.0);
   float soma = 0.0;
   // As baixas: as duas vizinhas de cada lado.
@@ -1043,7 +1113,9 @@ vec3 luzQuente(vec3 p) {
     for (int j = 0; j < 2; j++) {
       float z = -((k0 + float(j)) * ${ESP_LANTERNA.toFixed(3)} + desl);
       vec3 q = vec3(centro(z) + lado * ${LADO_LANTERNA.toFixed(3)}, ${ALT_LANTERNA.toFixed(3)}, z);
-      soma += 2.6 * poca(p - q, 1.4) * acesa(z) * respira(semLanterna(z, lado));
+      float w = 2.6 * poca(p - q, 1.4) * acesa(z) * respira(semLanterna(z, lado));
+      soma += w;
+      SOMAR_DIRECAO(q - p, w)
     }
   }
   // As fieiras: um segmento de luz sobre o caminho, as duas vizinhas.
@@ -1052,7 +1124,9 @@ vec3 luzQuente(vec3 p) {
     float z = -((f0 + float(j)) * ${ESP_FIEIRA.toFixed(3)} + ${DESLOC_FIEIRA.toFixed(3)});
     float cx = centro(z);
     vec3 q = vec3(clamp(p.x, cx - ${MEIA_FIEIRA.toFixed(3)}, cx + ${MEIA_FIEIRA.toFixed(3)}), ${ALT_FIEIRA.toFixed(3)}, z);
-    soma += 1.7 * poca(p - q, 1.6) * acesa(z);
+    float w = 1.7 * poca(p - q, 1.6) * acesa(z);
+    soma += w;
+    SOMAR_DIRECAO(q - p, w)
   }
   return CHAMA * soma;
 }
@@ -1136,7 +1210,9 @@ void main() {
     vec2 q = xz - a.xy;
     float r2 = dot(q, q);
     if (r2 > 14.0 * a.z) continue;
-    sh += 0.5 * exp(-r2 / (0.35 * a.z)) + 0.16 * exp(-r2 / (3.0 * a.z));
+    // O núcleo estreito é a sombra de contato, colada ao pé do tronco.
+    float pe = exp(-r2 / (0.35 * a.z));
+    sh += 0.5 * pe + 0.45 * pe * pe * pe * pe + 0.16 * exp(-r2 / (3.0 * a.z));
     terra = max(terra, exp(-r2 / (1.3 * a.z)));
   }
   cor = mix(cor, vec3(0.44, 0.35, 0.33) * (0.85 + 0.3 * nC.r), smoothstep(0.25, 0.7, terra + (nC.g - 0.5) * 0.3));
@@ -1159,12 +1235,14 @@ void main() {
 
   float luz = smoothstep(0.42, 0.68, nB.g * 0.6 + nA.b * 0.4);
   cor *= mix(1.0, mix(0.8, 1.05, luz), sob);
-  cor = mix(cor, cor * vec3(0.6, 0.53, 0.64), clamp(sh, 0.0, 1.0) * 0.8);
+  float contato = clamp(sh, 0.0, 1.0);
+  cor = mix(cor, cor * vec3(0.5, 0.44, 0.56), contato * 0.85);
 
   float lago = dx - (${LAGO.toFixed(2)} + (nA.g - 0.5) * 1.5);
   float margem = smoothstep(-0.8, -0.15, lago);
   cor = mix(cor, cor * vec3(0.72, 0.7, 0.74), smoothstep(-1.4, -0.6, lago) * (1.0 - margem));
-  cor = aquecer(cor, luzQuente(vW));
+  // O tronco também tapa a chama: no pé dele a luz quente chega pela metade.
+  cor = aquecer(cor, luzQuente(vW) * (1.0 - 0.5 * contato));
   // A água só se calcula onde há lago (fora dele a margem é exatamente 0).
   if (margem > 0.0) {
     float rasante = 1.0 - clamp(-V.y, 0.0, 1.0);
@@ -1191,6 +1269,7 @@ varying vec3 vN;
 varying vec2 vUv;
 varying float vAo;
 varying vec3 vQuente;
+varying vec3 vDirQ;
 void main() {
   mat4 m = modelMatrix * instanceMatrix;
   vec4 w = m * vec4(position, 1.0);
@@ -1198,6 +1277,7 @@ void main() {
   w.xyz = abrirVao(vento(w.xyz, aFlex, uVento, s));
   vW = w.xyz;
   vQuente = luzQuente(w.xyz);
+  vDirQ = dirQuente;
   vN = normalize(mat3(m) * normal);
   vUv = uv;
   vAo = aAo;
@@ -1205,10 +1285,14 @@ void main() {
 }
 `;
 
-// Casca: placas, fissuras, lenticelas e musgo; relevo por derivadas de tela
-// só de perto. Perto da câmera o tronco se dissolve (cobertura ou pontilhado).
+// Casca: placas entre sulcos verticais, rachas, lenticelas, líquen e musgo, o
+// pé úmido; relevo por derivadas de tela só de perto. A chama banha o lado
+// que olha para ela (a direção vem do vértice) e o outro fica na luz da hora;
+// o luar risca o contorno. Perto da câmera o tronco se dissolve (cobertura ou
+// pontilhado). No nível baixo: sem relevo, sem brilho e sem contorno.
 const FRAG_TRONCO = /* glsl */ `
 uniform sampler2D uRuido;
+uniform sampler2D uCascaTex;
 uniform float uDetalhe;
 uniform vec3 uCasca;
 varying vec3 vW;
@@ -1216,15 +1300,16 @@ varying vec3 vN;
 varying vec2 vUv;
 varying float vAo;
 varying vec3 vQuente;
+varying vec3 vDirQ;
 void main() {
   vec3 dv = vW - camA;
   float d = length(dv);
   float perto = mix(smoothstep(1.05, 1.75, d), smoothstep(1.4, 2.7, d), smoothstep(1.9, 2.3, vW.y));
+  vec4 casca = texture2D(uCascaTex, vUv * vec2(1.0, 0.22));
   vec4 placa = texture2D(uRuido, vUv * vec2(1.0, 0.5));
-  vec4 fissura = texture2D(uRuido, vUv * vec2(2.0, 0.35) + 0.5);
   vec3 n = normalize(vN);
   if (uDetalhe > 0.5) {
-    float H = (placa.r * 0.6 + (1.0 - fissura.a) * 0.4) * 0.022 * (1.0 - smoothstep(5.0, 16.0, d));
+    float H = casca.r * 0.03 * (1.0 - smoothstep(5.0, 16.0, d));
     vec3 dpx = dFdx(vW);
     vec3 dpy = dFdy(vW);
     vec3 r1 = cross(dpy, n);
@@ -1233,17 +1318,39 @@ void main() {
     vec3 grad = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2);
     n = normalize(abs(det) * n - grad);
   }
-  vec3 cor = uCasca * (0.85 + 0.35 * placa.r);
-  cor *= mix(0.6, 1.0, smoothstep(0.04, 0.2, fissura.a));
-  float lenticela = step(0.93, fract(vUv.y * 9.0 + placa.g * 0.5)) * step(0.5, fissura.g);
+  // As cristas puxam para o castanho; o fundo do sulco é frio e escuro.
+  vec3 cor = uCasca * (0.66 + 0.6 * casca.g) * (0.8 + 0.34 * casca.r);
+  cor = mix(cor * vec3(0.8, 0.86, 1.0), cor * vec3(1.14, 0.99, 0.9), casca.r);
+  cor *= mix(1.0, 0.4, casca.a);
+  float lenticela = step(0.93, fract(vUv.y * 9.0 + placa.g * 0.5)) * step(0.5, placa.b) * casca.r;
   cor = mix(cor, vec3(0.3, 0.25, 0.24), lenticela * 0.6);
-  float musgo = smoothstep(0.55, 0.8, placa.g) * (1.0 - smoothstep(0.3, 1.4, vW.y)) * smoothstep(-0.2, 0.6, n.y + 0.4);
-  cor = mix(cor, vec3(0.24, 0.27, 0.15), musgo * 0.7);
-  float ceu = 0.45 + 0.55 * (n.y * 0.5 + 0.5);
-  float lado = 0.85 + 0.25 * max(dot(n, normalize(vec3(-0.3, 0.4, 0.8))), 0.0);
-  cor = cor * ceu * lado + vec3(0.075, 0.04, 0.055) * max(-n.y, 0.0) * vAo;
+  float baixo = 1.0 - smoothstep(0.3, 1.5, vW.y);
+  cor = mix(cor, vec3(0.3, 0.33, 0.27), smoothstep(0.7, 0.95, casca.b) * casca.r * 0.4);
+  cor = mix(cor, vec3(0.22, 0.27, 0.14), smoothstep(0.35, 0.75, casca.b) * baixo * smoothstep(-0.2, 0.6, n.y + 0.4) * 0.75);
+  float umido = baixo * (0.55 + 0.45 * casca.a);
+  cor *= 1.0 - 0.3 * umido;
   cor = mix(cor, cor * vec3(1.15, 0.95, 1.12) + vec3(0.04, 0.02, 0.04), smoothstep(2.5, 4.5, vW.y) * 0.6);
-  cor = nevoar(aquecer(cor, vQuente), dv);
+  // Oclusão: o que o galho já trazia e a sombra de contato rente ao chão.
+  float ocl = mix(0.6, 1.0, vAo) * (0.45 + 0.55 * smoothstep(-0.05, 0.6, vW.y));
+  float ceu = 0.4 + 0.6 * (n.y * 0.5 + 0.5);
+  float lado = 0.85 + 0.25 * max(dot(n, normalize(vec3(-0.3, 0.4, 0.8))), 0.0);
+  vec3 L = normalize(vDirQ);
+  float banho = clamp(dot(n, L) * 0.7 + 0.3, 0.0, 1.0);
+  vec3 quente = vQuente * (0.5 + 0.5 * ocl);
+  vec3 luz = uLuz * (ceu * lado * ocl) + quente * (banho * 1.45);
+  cor = cor * luz + vec3(0.075, 0.04, 0.055) * max(-n.y, 0.0) * vAo * (uLuz + vQuente);
+  if (uDetalhe > 0.5) {
+    vec3 V = -dv / max(d, 0.001);
+    float fr = 1.0 - max(dot(n, V), 0.0);
+    cor += luar() * (fr * fr * fr * (0.5 + 0.5 * dot(n, LUAR)) * ocl * 1.6);
+    // A casca molhada devolve um fio da chama.
+    float sp = max(dot(n, normalize(L + V + vec3(0.0, 0.0, 0.001))), 0.0);
+    sp *= sp;
+    sp *= sp;
+    sp *= sp;
+    cor += quente * (sp * (0.04 + 0.14 * umido));
+  }
+  cor = nevoar(cor, dv);
 #ifdef SEM_COBERTURA
   if (perto < pontilhado()) discard;
 #else
@@ -1269,10 +1376,14 @@ varying vec3 vN;
 varying float vAo;
 varying float vFlor;
 varying vec3 vQuente;
+varying float vAtravessa;
 void main() {
   mat4 m = modelMatrix * instanceMatrix;
   vec3 c = (m * vec4(aCentro, 1.0)).xyz;
   vQuente = luzQuente(c);
+  // Quanto a chama está atrás do cartão para quem olha: a luz atravessa a flor.
+  float contra = max(dot(normalize(dirQuente), normalize(c - camA)), 0.0);
+  vAtravessa = contra * contra;
   vec3 p = (m * vec4(position, 1.0)).xyz;
   float esc = length(m[0].xyz);
   vec3 direita = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -1303,6 +1414,7 @@ varying vec3 vN;
 varying float vAo;
 varying float vFlor;
 varying vec3 vQuente;
+varying float vAtravessa;
 void main() {
   vec4 t = texture2D(uFlor, vUv);
   // O fundo transparente do cartão sai já aqui, antes da luz: só o que de
@@ -1327,13 +1439,17 @@ void main() {
   if (a < 0.02) discard;
 #endif
   vec3 cor = t.rgb * vCor * mix(0.8, 1.0, smoothstep(0.3, 0.9, t.a));
-  vec3 sombra = mix(vec3(0.5, 0.56, 0.46), vec3(0.66, 0.47, 0.6), vFlor);
-  vec3 claro = mix(vec3(1.0, 1.02, 0.98), vec3(1.05, 1.03, 1.04), vFlor);
-  cor *= mix(sombra, claro, vAo);
+  // O miolo da copa é mais escuro e mais rosado; a borda, pálida e clara.
+  vec3 sombra = mix(vec3(0.44, 0.5, 0.4), vec3(0.55, 0.37, 0.52), vFlor);
+  vec3 claro = mix(vec3(1.0, 1.02, 0.98), vec3(1.06, 1.04, 1.05), vFlor);
+  cor *= mix(sombra, claro, smoothstep(0.04, 0.9, vAo));
   // A noite vem de cima, fraca; a chama vem de baixo: a face que olha para o
-  // chão é a que mais se acende.
+  // chão é a que mais se acende. Com a chama por trás, a pétala fina deixa a
+  // luz passar (mais quente e mais rosa); o luar clareia só o alto de fora.
   float ceu = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-  vec3 luz = uLuz * (0.62 + 0.38 * ceu) + vQuente * (1.25 - 0.6 * ceu);
+  vec3 luz = uLuz * (0.62 + 0.38 * ceu) + vQuente * (1.2 - 0.6 * ceu);
+  luz += vQuente * vec3(1.0, 0.74, 0.78) * (0.55 * vAtravessa * vFlor);
+  luz += luar() * (smoothstep(0.55, 1.0, vAo) * (0.4 + 0.6 * ceu));
   cor = nevoar(cor * luz, dv);
   gl_FragColor = vec4(acabar(cor), a);
 }
@@ -1679,10 +1795,12 @@ export function criarAlameda(mundo) {
   const arvoresU = Array.from({ length: VIZINHAS }, () => new THREE.Vector4(1e4, 1e4, 1, 0));
 
   const uRuido = { value: texturaRuido(THREE, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
+  const uCascaTex = { value: texturaCasca(THREE, uRuido.value, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
   const uFlor = { value: texturaFlores(THREE) };
   // O atlas sobe agora, atrás do preto, e não no primeiro quadro da alameda.
   try {
     renderer.initTexture?.(uRuido.value);
+    renderer.initTexture?.(uCascaTex.value);
     renderer.initTexture?.(uFlor.value);
   } catch {
     /* sobe no primeiro desenho */
@@ -1728,9 +1846,9 @@ export function criarAlameda(mundo) {
   const matTronco = material({
     vertexShader: VERT_TRONCO,
     fragmentShader: FRAG_TRONCO,
-    uniforms: { uRuido, uDetalhe, uVento, uCasca: { value: new THREE.Vector3(0.15, 0.12, 0.112) } },
+    uniforms: { uRuido, uCascaTex, uDetalhe, uVento, uCasca: { value: new THREE.Vector3(0.17, 0.135, 0.125) } },
     alphaToCoverage: cobertura,
-    defines: semCobertura(),
+    defines: { COM_DIRECAO: '', ...semCobertura() },
   });
   const cartoes = (escala) => material({
     vertexShader: VERT_CARTAO,
@@ -1738,7 +1856,7 @@ export function criarAlameda(mundo) {
     uniforms: { uFlor, uVento, uEscala: escala, uPerto },
     side: THREE.DoubleSide,
     alphaToCoverage: cobertura,
-    defines: semCobertura(),
+    defines: { COM_DIRECAO: '', ...semCobertura() },
   });
   // Só as copas das cerejeiras perdem cartões no nível; o salgueiro e o capim
   // ficam inteiros e não crescem para compensar.

@@ -24,6 +24,7 @@ import { criarPetalas } from './petalas.js';
 import { criarFundo, criarVeus } from './fundo.js';
 import { criarAlameda } from './alameda.js';
 import { criarHora } from './hora.js';
+import { criarMeteoros } from './meteoros.js';
 
 export const ALTURA_OLHOS = 1.5;
 
@@ -716,9 +717,19 @@ export async function criarMundo(opcoes) {
 
   /* ---- hora --------------------------------------------------------------------------- */
 
+  // Os meteoros do céu preto (da cena da mão em diante). Se não nascerem, a noite segue sem eles.
+  let meteoros = null;
+  try {
+    meteoros = criarMeteoros(mundo, amb);
+    mundo.aoQuadro(meteoros.atualizar);
+  } catch (erro) {
+    console.error('[carta] os meteoros não nasceram', erro);
+  }
+
   criarHora(mundo, amb, (e) => {
     horaAtual = e;
     alameda?.aplicarHora(e);
+    meteoros?.aplicarHora(e);
     petalas.luzDaHora?.(e.petalas);
   });
 
