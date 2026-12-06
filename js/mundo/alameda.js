@@ -23,7 +23,7 @@
    em coordenadas da alameda (camA, viewA), que descontam `deriva` (o passeio
    contínuo de mundo.js).
 
-   criarAlameda(mundo) → { grupo, pronta, surgir, atualizar, aplicarHora,
+   criarAlameda(mundo) → { grupo, pronta, surgir, apagar, atualizar, aplicarHora,
    nivel, afastar, uniformes, centro }. mundo.js chama atualizar(dt, t, deriva)
    a cada quadro, antes do render.
    ========================================================================== */
@@ -2310,6 +2310,23 @@ export function criarAlameda(mundo) {
     gsap.to(u, { value: 1, duration: d, ease: 'none', onUpdate: pintarNevoa, onComplete: pintarNevoa });
   }
 
+  /** Volta para a noite: uSurgir desce a 0 e a alameda deixa de ser desenhada (o céu do fim). */
+  function apagar(duracao = 2.4) {
+    const u = comuns.uSurgir;
+    gsap?.killTweensOf(u);
+    const fim = () => {
+      u.value = 0;
+      pintarNevoa();
+      grupo.visible = false; // nada de árvore nem de chão: só o que é somado no céu
+    };
+    const d = Math.max(0, Number(duracao) || 0);
+    if (!gsap || d === 0 || !surgido) {
+      fim();
+      return;
+    }
+    gsap.to(u, { value: 0, duration: d, ease: 'none', onUpdate: pintarNevoa, onComplete: fim });
+  }
+
   /** Afasta a dissolução dos cartões para `metros` (0 volta ao normal): nada na frente da folha. */
   function afastar(metros = 0, duracao = 1.2) {
     const m = Math.max(0, Number(metros) || 0);
@@ -2344,6 +2361,7 @@ export function criarAlameda(mundo) {
     grupo,
     pronta,
     surgir,
+    apagar,
     atualizar,
     aplicarHora,
     nivel: aplicarNivel,

@@ -24,6 +24,20 @@
   background: var(--noite-funda);
 }
 
+/* Sem WebGL o céu do fim também é todo preto: o breu, que só cobria o alto da
+   foto, ganha uma camada cheia. Os meteoros do fundo ficam por cima dela. */
+html[data-cena="menu"] .fundo-hora-breu::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--noite-funda);
+  animation: menu-breu 2.4s linear both;
+}
+@keyframes menu-breu {
+  from { opacity: 0; }
+}
+html.reduzido[data-cena="menu"] .fundo-hora-breu::after { animation-duration: 0.4s; }
+
 /* A letra da música não aparece sobre o céu do fim. */
 html[data-cena="menu"] #letra { opacity: 0; }
 

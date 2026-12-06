@@ -261,6 +261,7 @@ export async function criarMundo(opcoes) {
   let fase = 0;
   let filaCaminhada = Promise.resolve();
   let alameda = null;
+  let ceuPreto = false; // o céu do fim pediu o fundo preto (apagarAlameda)
   let horaAtual = null;
   let quadroFalhou = false;
 
@@ -649,6 +650,11 @@ export async function criarMundo(opcoes) {
     petalas: null,
     fundo,
     alameda: null,
+    /** O céu do fim: a alameda volta para a noite e some; ficam o preto e o que é somado nele. */
+    apagarAlameda(duracao) {
+      ceuPreto = true;
+      alameda?.apagar(duracao);
+    },
     meteoros: null,
   };
 
@@ -699,7 +705,9 @@ export async function criarMundo(opcoes) {
       const duracao = noturna ? 0 : amb.params?.has('cena') ? 0.6 : 1.8;
       alameda.pronta
         .then(() => {
-          alameda?.surgir(duracao);
+          // O céu do fim pode ter chegado antes (?cena=menu): a alameda nem aparece.
+          if (ceuPreto) alameda?.apagar(0);
+          else alameda?.surgir(duracao);
           if (noturna) gsap.to(canvas, { opacity: 1, duration: 0.6, clearProps: 'opacity' });
           fundo.ligar();
         })
