@@ -351,12 +351,18 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
   height: 100%;
   object-fit: cover;
 }
-.livro-arte::after {
-  content: '';
+.livro-arte::after, .livro-reflexo {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg,transparent 33%,#fff2 48%,#fff1 50%,transparent 61%) var(--vidro) 50% / 220% 100%,
-              linear-gradient(90deg,transparent 5%,#130e2744 8%,#fff5 9%,transparent 11%);
+}
+.livro-arte::after {
+  content: '';
+  background: linear-gradient(90deg,transparent 5%,#130e2744 8%,#fff5 9%,transparent 11%);
+}
+.livro-reflexo {
+  width: 220%;
+  background: linear-gradient(110deg,transparent 33%,#fff2 48%,#fff1 50%,transparent 61%);
+  will-change: transform;
 }
 @font-face {
   font-family: Sacramento;
@@ -397,7 +403,7 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
 .livro-ausente { opacity: 0; }
 .livro-preto .livro-lombo { background: linear-gradient(90deg,#050505,#222,#030303); }
 .livro-preto .livro-lombo::before { border-color: #222; }
-.livro-preto .livro-arte::after { opacity: .38; }
+.livro-preto .livro-arte::after, .livro-preto .livro-reflexo { opacity: .38; }
 .misterio {
   --sombra: 0;
   position: fixed;

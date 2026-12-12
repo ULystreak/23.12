@@ -1062,9 +1062,9 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
   menu: {
     tituloCeu: 'coisas que eu pra sempre vou lembrar de voce',
     livros: [
-      { titulo: 'Black Clover', imagem: 'assets/images/livro-01.png', foco: '8% 50%', alt: 'Asta com asas negras sob um céu vermelho' },
+      { titulo: 'Black Clover', imagem: 'assets/images/livro-01.png', imagemLeve: 'assets/images/livro-01.webp', foco: '8% 50%', alt: 'Asta com asas negras sob um céu vermelho' },
       {
-        imagem: 'assets/images/livro-02.png',
+        imagem: 'assets/images/livro-02.png', imagemLeve: 'assets/images/livro-02.webp',
         alt: 'O Morro dos Ventos Uivantes, de Emily Brontë',
         lombada: 0x006479,
         fita: '#359eff',
@@ -1072,14 +1072,14 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
       },
       {
         titulo: 'Charlotte', tema: 'charlotte',
-        imagem: 'assets/images/livro-03.png',
+        imagem: 'assets/images/livro-03.png', imagemLeve: 'assets/images/livro-03.webp',
         foco: '79% 100%', zoom: 1.17,
         alt: 'Nao Tomori, de Charlotte, sob o céu estrelado',
         lombada: 0x253e87, fita: '#8edcff',
       },
       {
         titulo: 'your name.', tema: 'yourname',
-        imagem: 'assets/images/livro-04.png',
+        imagem: 'assets/images/livro-04.png', imagemLeve: 'assets/images/livro-04.webp',
         alt: 'Taki e Mitsuha sob as duas caudas do cometa em Your Name',
         lombada: 0x155093, fita: '#ed163b',
       },

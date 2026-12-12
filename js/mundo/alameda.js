@@ -1756,6 +1756,7 @@ export function criarAlameda(mundo) {
 
   let densHora = 1;
   let surgido = false;
+  let apagada = false;
   let ultimaVaga = null;
   let vaoIniciado = false;
   let derivaAtual = 0;
@@ -2257,6 +2258,8 @@ export function criarAlameda(mundo) {
   // Chamado por mundo.js a cada quadro, antes do render. `deriva` é o passo de
   // base: a alameda fica parada e a câmera anda; sem ele a alameda para de vir.
   function atualizar(dt, t, deriva = 0) {
+    // Depois da transição para o menu, a alameda já não ocupa a tela.
+    if (apagada) return;
     const tempo = Number.isFinite(t) ? t : 0;
     const passo = Number.isFinite(dt) ? dt : 0;
     derivaAtual = Number(deriva) || 0;
@@ -2298,6 +2301,7 @@ export function criarAlameda(mundo) {
   /** Nasce da noite: uSurgir de 0 a 1 em `duracao` s, linear, e o fog com ele. */
   function surgir(duracao = 1.8) {
     grupo.visible = true;
+    apagada = false;
     surgido = true;
     const u = comuns.uSurgir;
     gsap?.killTweensOf(u);
@@ -2317,6 +2321,7 @@ export function criarAlameda(mundo) {
     const fim = () => {
       u.value = 0;
       pintarNevoa();
+      apagada = true;
       grupo.visible = false; // nada de árvore nem de chão: só o que é somado no céu
     };
     const d = Math.max(0, Number(duracao) || 0);

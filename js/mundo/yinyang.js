@@ -253,6 +253,7 @@ export function criarYinYang(mundo, amb) {
       }
       void main() {
         float r = length(vP);
+        if (r >= 1.94) discard; // além do halo, a opacidade já é zero
         float d = max(0.,r-1.);
         float halo = (.52*exp(-16.*d)+.24*exp(-2.7*d))*(1.-smoothstep(1.52,1.94,r));
         vec3 cor = vec3(.44,.66,1.);
@@ -349,6 +350,8 @@ export function criarYinYang(mundo, amb) {
     const raioPx = (raio / meiaA) * 0.5 * tamanho.altura;
     u.uPx.value = nivel.tamanho * tamanho.dpr * clamp(raioPx / 112, 0.8, 1.8);
     u.uJunta.value = estado.junta;
+    // Antes desse ponto o smoothstep do disco é zero. As partículas seguem visíveis.
+    disco.visible = estado.junta > .52 && estado.aparece > 0;
 
     if (calmo) {
       u.uLuz.value = nivel.luz * estado.aparece;

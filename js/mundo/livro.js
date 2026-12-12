@@ -155,7 +155,9 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   // A perspectiva CSS tem o mesmo centro e distância focal da câmera 3D.
   const frente = document.createElement('span');
   frente.className = 'livro-arte';
-  frente.append(capa.cloneNode());
+  const reflexo = document.createElement('span');
+  reflexo.className = 'livro-reflexo';
+  frente.append(capa.cloneNode(), reflexo);
   botao.append(frente);
   let largura = 0;
   let pose;
@@ -187,7 +189,9 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
     livro.rotation.set(.042*onda+.11*estado.y, .052*Math.sin(t*.94)+.12*estado.x, 0);
     const fator = livro.scale.x / escala;
     frente.style.transform = `translateY(${-largura*subida}px) rotateX(${-livro.rotation.x}rad) rotateY(${livro.rotation.y}rad) translateZ(${.121*largura*fator}px) scale(${fator})`;
-    frente.style.setProperty('--vidro', (68 - estado.x*42 + Math.sin(t*.85)*14) + '%');
+    // O fundo de 220% percorria 120% da largura da capa.
+    const vidro = 68 - estado.x*42 + Math.sin(t*.85)*14;
+    reflexo.style.transform = 'translateX(' + (-vidro * 120 / 220) + '%)';
     marcador.rotation.z = .09*Math.sin(t*1.36-.7);
     if (frase) {
       // Projeta a ponta da fita no mesmo quadro, sem medir o DOM durante o voo.

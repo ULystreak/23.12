@@ -89,7 +89,6 @@ export function criarMeteoros(mundo, amb) {
       }),
     );
     m.renderOrder = -5;
-    m.frustumCulled = false;
     m.visible = false;
     grupo.add(m);
     return m;
@@ -173,6 +172,7 @@ export function criarMeteoros(mundo, amb) {
     const lampejo = m.abre ? Math.exp(-(((p - QUEBRA) / 0.04) ** 2)) : 0; // o clarão da quebra
     const luz = forca * faixa(0, 0.1, p) * (1 + 0.8 * lampejo);
     // `passo`: quanto do caminho depois da quebra o pedaço anda (os soltos ficam para trás).
+    const c = Math.cos(m.angulo), sen = Math.sin(m.angulo);
     const por = (obj, giro, escala, brilho, passo, solto) => {
       // O desvio cresce ao longo do voo. A faixa fica tangente à curva
       // e o shader reconstrói o caminho já percorrido a partir da cabeça.
@@ -181,7 +181,6 @@ export function criarMeteoros(mundo, amb) {
       const desvio = andou * (giro * .77 + k * andou);
       const tangente = giro * .77 + 2 * k * andou;
       const frente = s - corte + andou;
-      const c = Math.cos(m.angulo), sen = Math.sin(m.angulo);
       obj.position.set(m.x0 + c*frente - sen*desvio, m.y0 + sen*frente + c*desvio, -DISTANCIA);
       obj.rotation.z = m.angulo + Math.atan(tangente);
       const comprimento = m.cauda * escala;

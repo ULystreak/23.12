@@ -123,7 +123,7 @@ function montarLivros(secao, livros, calmo, mundo) {
       class: misterio ? 'livro livro-preto' : 'livro', type: 'button', 'aria-label': misterio ? 'Abrir livro misterioso' : 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
       onclick() {
         if (misterio) return abrirMisterio(botao, imagem, calmo);
-        foto.src = imagem;
+        foto.src = capa.currentSrc || capa.src;
         foto.alt = alt;
         visor.showModal();
       },
@@ -160,7 +160,13 @@ function montarLivros(secao, livros, calmo, mundo) {
         console.warn('[carta] usando a capa leve', erro);
       }
     };
-    capa.src = imagem;
+    if (livro.imagemLeve) {
+      capa.onerror = () => {
+        capa.onerror = null;
+        capa.src = imagem;
+      };
+    }
+    capa.src = livro.imagemLeve || imagem;
   });
 }
 export async function cenaMenu(ctx, { frio = false } = {}) {
