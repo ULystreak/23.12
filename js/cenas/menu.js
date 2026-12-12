@@ -23,11 +23,20 @@ import { criarDepois } from './resposta.js';
 // claro e o aro, nas cores da lua. viewBox de 120 com o disco
 // de raio 50: css/menu.css conta com essa folga para o brilho.
 const YIN_YANG = `<svg class="menu-yinyang" viewBox="-60 -60 120 120" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="lua-relevo" cx="32%" cy="26%" r="77%">
+      <stop stop-color="#eff9ff" stop-opacity=".28"/>
+      <stop offset=".52" stop-color="#507ac3" stop-opacity=".08"/>
+      <stop offset=".92" stop-color="#061131" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#afdfff" stop-opacity=".45"/>
+    </radialGradient>
+  </defs>
   <g>
     <circle class="menu-yy-fria" r="50"/>
     <path class="menu-yy-clara" fill-rule="evenodd" d="M0-50A50 50 0 0 0 0 50A25 25 0 0 1 0 0A25 25 0 0 0 0-50ZM8-25A8 8 0 1 0-8-25A8 8 0 1 0 8-25Z"/>
     <circle class="menu-yy-clara" cy="25" r="8"/>
   </g>
+  <circle r="50" fill="url(#lua-relevo)"/>
   <circle class="menu-yy-aro" r="50"/>
 </svg>`;
 

@@ -927,12 +927,10 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
         dedo: { x: 0.115, y: 0.78 },
       },
       {
-        // Arte de um artista: a assinatura dele fica no alto, junto do título
-        // do filme, e não é cortada. Para tirar o abraço, apague este bloco.
-        imagem: 'assets/images/encontro-5-abraco.webp',
-        alt: 'Os dois se abraçam sob o céu do fim da tarde, com o cometa lá no alto.',
-        foco: { x: 0.5, y: 0.42 },
-        ate: { x: 0.5, y: 0.56 },
+        imagem: 'assets/images/encontro-5-fio.png',
+        alt: 'Os dois se abraçam sob o céu estrelado, envolvidos pelo fio vermelho.',
+        foco: { x: 0.5, y: 0.36 },
+        ate: { x: 0.5, y: 0.42 },
         fim: true,
       },
     ],

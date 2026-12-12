@@ -8,9 +8,9 @@
    ========================================================================== */
 
 .menu {
-  /* As cores da lua, as mesmas do shader: branco quente na luz, cinza na sombra. */
-  --lua-clara: #fff5db;
-  --lua-sombra: #85807a;
+  /* As cores da lua, as mesmas do shader: branco na luz, azul na sombra. */
+  --lua-clara: #f1f7ff;
+  --lua-sombra: #233b66;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -52,9 +52,9 @@ html[data-cena="menu"] #letra { opacity: 0; }
   height: calc(var(--yy-disco) * 1.2);
   margin: calc(var(--yy-disco) * -0.6) 0 0 calc(var(--yy-disco) * -0.6);
   overflow: visible;
-  filter: drop-shadow(0 0 10px rgba(255, 245, 219, 0.5)) drop-shadow(0 0 30px rgba(255, 230, 180, 0.28));
+  filter: drop-shadow(0 0 10px rgba(160, 211, 255, 0.65)) drop-shadow(0 0 30px rgba(88, 147, 255, 0.55));
 }
-.menu-yy-fria { fill: var(--lua-sombra); fill-opacity: 0.28; }
+.menu-yy-fria { fill: var(--lua-sombra); fill-opacity: 1; }
 .menu-yy-clara { fill: var(--lua-clara); fill-opacity: 0.9; }
 .menu-yy-aro {
   fill: none;

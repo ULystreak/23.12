@@ -29,11 +29,11 @@ const DISTANCIA = 3.2; // m à frente da câmera, a mesma dos meteoros
 // Pontos, tamanho (px de CSS) e luz de cada ponto. Menos pontos pedem pontos
 // maiores e mais acesos; muitos pedem luz baixa, senão a soma estoura em branco.
 const NIVEIS = {
-  alto: { pontos: 60000, tamanho: 1.7, luz: 0.32 },
-  medio: { pontos: 30000, tamanho: 2, luz: 0.6 },
-  baixo: { pontos: 12000, tamanho: 2.6, luz: 0.9 },
+  alto: { pontos: 24000, tamanho: 2.4, luz: 0.45 },
+  medio: { pontos: 16000, tamanho: 2.7, luz: 0.54 },
+  baixo: { pontos: 9000, tamanho: 3, luz: 0.68 },
 };
-const ARO = 0.08; // a fração dos pontos que vai para o aro
+const ARO = 0.13; // a fração dos pontos que vai para o aro
 const RARO = 0.3; // a metade escura aceita só esta fração dos sorteios
 const OLHO = 0.16; // raio de cada olho (o disco tem raio 1)
 const CHEGADA = 3.2; // s para as partículas se juntarem
@@ -76,6 +76,13 @@ void main() {
   p.xy = mat2(c, s, -s, c) * p.xy;
   p.xy += 0.008 * vec2(sin(uTempo * 0.6 + ang), cos(uTempo * 0.5 + ang * 1.7));
 
+  // Poucos pontos maiores flutuam sobre a poeira fina, em ritmos diferentes.
+  float destaque = smoothstep(.946, 1., aSorte.w);
+  float pulso = .5 + .5 * sin(ang + uTempo * (.8 + 1.4 * aSorte.x));
+  float externo = smoothstep(.98, 1.32, length(position.xy));
+  float fase = ang + uTempo * (.26 + .35 * aSorte.z);
+  p.xy += k * (.016 * destaque + .08 * externo) * vec2(cos(fase), sin(1.3 * fase));
+
   vec2 q = uCentro + p.xy * uRaio;
   float z = p.z * uRaio;
 
@@ -96,8 +103,8 @@ void main() {
   z += f * uRaio * (aSorte.w - 0.5) * 0.8;
 
   // As cores da lua: cinza na sombra, branco quente na luz; os espalhados douram.
-  vec3 sombra = vec3(0.52, 0.5, 0.47);
-  vec3 clara = vec3(1.0, 0.96, 0.86);
+  vec3 sombra = vec3(0.36, 0.58, 0.94);
+  vec3 clara = vec3(0.84, 0.93, 1.0);
   vec3 ouro = vec3(1.0, 0.8, 0.5);
   vec3 cor = aTom < 0.5 ? sombra : clara;
   vCor = mix(cor, ouro, clamp(f * 1.4 + onda, 0.0, 1.0) * 0.8);
@@ -107,10 +114,14 @@ void main() {
     + 0.6 * sin(position.x * 9.7 - position.y * 7.3 + 2.4);
   float manchas = aTom > 0.5 && aTom < 1.5 ? 1.0 - 0.34 * smoothstep(0.1, 0.9, mar) : 1.0;
   float tom = aTom < 0.5 ? 0.42 : (aTom < 1.5 ? 0.85 : 0.7);
-  vLuz = uLuz * tom * manchas * mix(0.25, 1.0, k);
+  float brilho = destaque * (.34 + .66 * pulso);
+  vCor = mix(vCor, vec3(.88,.96,1.), brilho * .72);
+  float poeira = tom * manchas * (.3 + .65 * aSorte.w);
+  vLuz = uLuz * (poeira + 2.3 * brilho + .38 * externo)
+    * mix(.36, 1., k) * (1. + .85 * f + .55 * onda);
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(q, z - ${DISTANCIA.toFixed(1)}, 1.0);
-  gl_PointSize = uPx * (0.8 + 0.5 * aSorte.w) * (1.0 + 0.8 * f);
+  gl_PointSize = uPx * (.75 + .48 * aSorte.z + 1.8 * brilho + .55 * externo) * (1. + .65 * f);
 }
 `;
 
@@ -119,8 +130,11 @@ varying vec3 vCor;
 varying float vLuz;
 
 void main() {
-  float d = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(vCor, (1.0 - smoothstep(0.12, 0.5, d)) * vLuz);
+  vec2 uv = gl_PointCoord * 2. - 1.;
+  float r2 = dot(uv, uv);
+  float nucleo = exp(-18. * r2);
+  float halo = .24 * max(0., exp(-3.8 * r2) - .023);
+  gl_FragColor = vec4(vCor, min(1., (nucleo + halo) * vLuz));
 }
 `;
 
@@ -148,7 +162,7 @@ function amostrar(n) {
     if (sorte() < ARO) {
       const a = sorte() * Math.PI * 2;
       // O clarão: cheio na borda e cada vez mais raro para fora dela.
-      const r = 0.985 + 0.2 * sorte() ** 3;
+      const r = 0.985 + 0.42 * sorte() ** 2.6;
       x = Math.cos(a) * r;
       y = Math.sin(a) * r;
       t = 2;
@@ -181,6 +195,7 @@ export function criarYinYang(mundo, amb) {
 
   const u = {
     uTempo: { value: 0 },
+    uAparece: { value: 0 },
     uJunta: { value: calmo ? 1 : 0 },
     uGiro: { value: 0 },
     uRaio: { value: 1 },
@@ -205,6 +220,69 @@ export function criarYinYang(mundo, amb) {
   objeto.frustumCulled = false;
   objeto.visible = false;
   cena.add(objeto);
+
+  // A superfície acompanha a rotação dos pontos. A luz vem sempre do alto à esquerda.
+  const lunar = new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 vP;
+      uniform vec2 uCentro;
+      uniform float uRaio;
+      void main() {
+        vP = position.xy;
+        vec3 pos = vec3(uCentro + vP * uRaio, -${DISTANCIA.toFixed(1)});
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 vP;
+      uniform float uGiro, uJunta, uRaio, uForca, uAparece;
+      uniform vec2 uCentro, uPonteiro;
+      float hash(vec2 p) {
+        vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
+        q += dot(q,q.yzx + 33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float ruido(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
+      void main() {
+        float r = length(vP);
+        float d = max(0.,r-1.);
+        float halo = (.52*exp(-16.*d)+.24*exp(-2.7*d))*(1.-smoothstep(2.,2.5,r));
+        vec3 cor = vec3(.44,.66,1.);
+        float alfa = halo;
+        if (r < 1.01) {
+          float c = cos(uGiro), s = sin(uGiro);
+          vec2 p = mat2(c,-s,s,c)*vP;
+          float cima = length(p-vec2(0,.5)), baixo = length(p+vec2(0,.5));
+          float curva = p.y > 0. ? min(p.x,cima-.5) : max(p.x,.5-baixo);
+          float yin = 1.-smoothstep(-.008,.008,max(min(curva,baixo-.16),.16-cima));
+          float z = sqrt(max(0.,1.-r*r));
+          vec3 n = vec3(vP,z);
+          float luz = max(0.,dot(n,normalize(vec3(-.48,.55,.83))));
+          vec2 uv = p*5./(1.+z);
+          float mar = ruido(uv)+.55*ruido(uv*2.8)+.29*ruido(uv*8.)+.17*ruido(uv*26.);
+          float rocha = .67+.32*smoothstep(.74,1.26,mar)+.09*(ruido(uv*49.)-.5);
+          vec3 base = mix(vec3(.085,.15,.29),vec3(.73,.79,.9),yin);
+          cor = base*rocha*(.47+.53*luz)+vec3(.34,.56,1.)*(.07+.52*pow(1.-z,4.));
+          float borda = smoothstep(.988,1.01,r);
+          cor = mix(cor,vec3(.44,.66,1.),borda);
+          alfa = mix(1.,halo,borda);
+        }
+        vec2 dedo = vP-(uPonteiro-uCentro)/uRaio;
+        alfa *= 1.-uForca*exp(-dot(dedo,dedo)/.16);
+        gl_FragColor = vec4(cor,alfa*uAparece*smoothstep(.52,1.,uJunta));
+      }`,
+  });
+  const disco = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), lunar);
+  disco.frustumCulled = false;
+  disco.renderOrder = -4.5;
+  objeto.add(disco);
 
   /* ---- o dedo ------------------------------------------------------------------ */
 
@@ -280,6 +358,9 @@ export function criarYinYang(mundo, amb) {
       u.uLuz.value = nivel.luz * estado.aparece * (0.9 + 0.1 * Math.sin(0.7 * tempo));
     }
 
+    u.uAparece.value = estado.aparece;
+    u.uLuz.value *= 1 - 0.18 * estado.junta;
+
     const noPlano = (px, py, v) => {
       const ndc = pxParaNdc(px, py, tamanho.largura, tamanho.altura);
       return v.set(ndc.x * meiaL, ndc.y * meiaA);
@@ -345,6 +426,8 @@ export function criarYinYang(mundo, amb) {
       cena.remove(objeto);
       geometria.dispose();
       material.dispose();
+      disco.geometry.dispose();
+      lunar.dispose();
     },
   };
 }

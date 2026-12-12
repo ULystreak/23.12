@@ -3,10 +3,8 @@
    ============================================================================
    Quando o céu fica preto (o `breu` de hora.js, a partir da cena da mão), os
    meteoros cruzam o alto em diagonal, com cauda comprida, e no meio do caminho
-   cada um se parte como o cometa do filme: o azul segue quase na rota, um
-   pedaço rosa se solta para um lado e vai abrindo até o fim, com a cauda dele
-   nascendo no ponto da quebra, e um estilhaço menor, alaranjado, sai para o
-   outro lado e se apaga antes. Irmãos pequenos do cometa da alameda.
+   cada um se parte em dois. A cauda original se apaga no ponto de quebra
+   enquanto os fragmentos azul e rosa se afastam em direções opostas.
 
    Como o cometa, ficam a 3,2 m da câmera e somados por cima das copas: elas
    fecham o túnel, e um meteoro de verdade no céu ficaria escondido. São três
@@ -26,8 +24,8 @@ const DISTANCIA = 3.2; // m à frente da câmera, a mesma do cometa
 const QUEBRA = 0.4; // a fração do caminho em que ele se parte
 const MAXIMO = { alto: 6, medio: 4, baixo: 2 }; // quantos no céu ao mesmo tempo
 const COR_INTEIRO = 0xcfe2ff;
-const COR_PEDACO = 0xff9fc4;
-const COR_ESTILHACO = 0xffc9a0;
+const COR_ROSA = 0xff65b2;
+const COR_AZUL = 0x50bcff;
 // A cabeça na textura (u de 0 a 1): a faixa gira e cresce em volta dela.
 const CABECA_U = 244 / 256;
 
@@ -90,7 +88,7 @@ export function criarMeteoros(mundo, amb) {
     return m;
   };
   const meteoros = Array.from({ length: MAXIMO.alto }, () => ({
-    inteiro: malha(COR_INTEIRO), pedaco: malha(COR_PEDACO), estilhaco: malha(COR_ESTILHACO), vivo: false,
+    inteiro: malha(COR_INTEIRO), rosa: malha(COR_ROSA), azul: malha(COR_AZUL), vivo: false,
   }));
   cena.add(grupo);
 
@@ -112,8 +110,8 @@ export function criarMeteoros(mundo, amb) {
   function apagar(m) {
     m.vivo = false;
     m.inteiro.visible = false;
-    m.pedaco.visible = false;
-    m.estilhaco.visible = false;
+    m.rosa.visible = false;
+    m.azul.visible = false;
   }
 
   /** Sorteia um lançamento: todos vêm do mesmo lado, quase paralelos, um atrás do outro. */
@@ -137,7 +135,7 @@ export function criarMeteoros(mundo, amb) {
       m.x0 = meioX - 0.5 * caminho * Math.cos(m.angulo);
       m.y0 = meiaA * (0.98 - 0.1 * sorte());
       m.cauda = meiaA * (0.42 + 0.2 * sorte());
-      m.abre = calmo ? 0 : (0.2 + 0.12 * sorte()) * (sorte() < 0.5 ? -1 : 1); // rad que o pedaço rosa se afasta da rota
+      m.abre = calmo ? 0 : (0.29 + 0.09 * sorte()) * (sorte() < 0.5 ? -1 : 1); // rad que o pedaço rosa se afasta da rota
       atraso += 0.3 + 0.5 * sorte();
     }
     falta = calmo ? 14 + 10 * sorte() : (2 + 2.5 * sorte()) * ritmo;
@@ -173,15 +171,18 @@ export function criarMeteoros(mundo, amb) {
       obj.material.opacity = clamp(luz * brilho);
       obj.visible = true;
     };
-    por(m.inteiro, -0.3 * m.abre, 1, 1 - faixa(0.8, 1, p), 1, false);
+    const brilho = 1 - faixa(0.78, 1, p);
     if (!m.abre || p < QUEBRA) {
-      m.pedaco.visible = false;
-      m.estilhaco.visible = false;
+      por(m.inteiro, 0, 1, brilho, 1, false);
       return;
     }
-    const nasce = faixa(QUEBRA, QUEBRA + 0.04, p);
-    por(m.pedaco, m.abre, 0.8, nasce * (1 - faixa(0.8, 1, p)), 0.86, true);
-    por(m.estilhaco, -1.5 * m.abre, 0.45, 0.85 * nasce * (1 - faixa(0.58, 0.82, p)), 0.6, true);
+    // A antiga cabeça fica no vértice enquanto o rastro se dissipa.
+    const resto = 1 - faixa(QUEBRA, QUEBRA + 0.14, p);
+    if (resto > 0) por(m.inteiro, 0, 1, resto, 0, false);
+    else m.inteiro.visible = false;
+    const nasce = faixa(QUEBRA, QUEBRA + 0.025, p);
+    por(m.azul, -m.abre, 1.08, nasce * brilho, 1, true);
+    por(m.rosa, m.abre, 1, nasce * brilho, 0.95, true);
   }
 
   return {
