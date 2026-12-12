@@ -41,10 +41,10 @@ html.reduzido[data-cena="menu"] .fundo-hora-breu::after { animation-duration: 0.
 html[data-cena="menu"] #letra { opacity: 0; }
 
 /* As medidas de js/mundo/yinyang.js: o disco (raio 50 de um viewBox de 120) tem
-   o diâmetro de 56% da largura ou 30% da altura, o que for menor, e o centro a
+   o diâmetro de 43% da largura ou 30% da altura, o que for menor, e o centro a
    33% do alto. Sombras fixas; nada aqui se move. */
 .menu-yinyang {
-  --yy-disco: min(56vw, calc(var(--tela) * 0.3));
+  --yy-disco: min(43vw, calc(var(--tela) * 0.3));
   position: absolute;
   left: 50%;
   top: calc(var(--tela) * 0.33);
@@ -61,4 +61,273 @@ html[data-cena="menu"] #letra { opacity: 0; }
   stroke: var(--lua-clara);
   stroke-width: 0.8;
   stroke-opacity: 0.8;
+}
+
+/* Livros de vidro ao redor da lua. */
+.livros {
+  --largura: min(15vw, calc(var(--tela) * .197), 204px);
+  --distancia: min(37vw, calc(var(--tela) * .36));
+  position: absolute;
+  top: calc(var(--tela) * .33);
+  left: calc(50% - var(--distancia));
+  transform: translate(-50%, calc(var(--largura) * -.704225));
+  display: grid;
+  gap: max(64px, calc(var(--largura) * .84));
+}
+.livros-direita { left: calc(50% + var(--distancia));  }
+.livro {
+  position: relative;
+  width: var(--largura);
+  aspect-ratio: .71;
+  perspective: 720px;
+  pointer-events: auto;
+  cursor: zoom-in;
+  touch-action: none;
+  animation: none;
+}
+.livro-webgl .livro-volume { visibility: hidden; }
+html:not(.reduzido) .livro:not(.livro-webgl) .livro-volume,
+html:not(.reduzido) .livro:not(.livro-webgl) + .livro-citacao {
+  animation: livro-levitar 4.6s ease-in-out infinite alternate;
+}
+@keyframes livro-levitar { from { translate: 0 calc(var(--largura) * .07); } to { translate: 0 calc(var(--largura) * -.07); } }
+.livro-volume {
+  --meio: calc(var(--largura) * .078);
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(-4deg) rotateY(3deg);
+  transition: transform .55s cubic-bezier(.22,.8,.25,1);
+}
+.livro-volume > span { position: absolute; inset: 0; }
+.livro-verso, .livro-capa {
+  border-radius: 5% 7% 7% 5%;
+  border: 1px solid #effaffab;
+  background: #adbfe125;
+}
+.livro-verso {
+  transform: translateZ(calc(-1 * var(--meio)));
+  box-shadow: 0 12px 30px #02041799, 0 0 30px #86aff342;
+}
+.livro-folhas, .livro-lombo {
+  width: calc(2 * var(--meio));
+  transform-origin: left;
+  transform: translateZ(var(--meio)) rotateY(90deg);
+}
+.livro-folhas {
+  margin-left: 98%;
+  margin-block: 3%;
+  background: repeating-linear-gradient(90deg,#c2cada 0 1px,#798597 1px 2px);
+}
+.livro-lombo {
+  background: linear-gradient(90deg,#fff8,#afc8ff36 22%,#12091cc9 70%,#fff7),
+    linear-gradient(#391125,#8e1d30,#1c1021);
+  border-radius: 22% / 4%;
+  border: 1px solid #dceaff66;
+}
+.livro-lombo::before {
+  content: '';
+  position: absolute;
+  inset: 9% 0;
+  border-block: 4px double #ffe1b990;
+}
+.livro-topo {
+  margin-inline: 4%;
+  height: calc(2 * var(--meio));
+  transform-origin: top;
+  transform: translateZ(var(--meio)) rotateX(-90deg);
+  background: repeating-linear-gradient(#dde3ed 0 1px, #9ca6bf 1px 2px);
+}
+.livro-capa {
+  transform: translateZ(var(--meio));
+  overflow: hidden;
+  box-shadow: inset 0 0 8px #d9efff77;
+}
+.livro-capa img {
+  position: absolute;
+  inset: 3.5% 5%;
+  width: 90%;
+  height: 93%;
+  object-fit: cover;
+  border-radius: 3%;
+}
+.livro-capa::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(112deg, transparent 34%, #fff4 49%, #fff1 51%, transparent 63%) var(--reflexo, 83%) 50% / 230% 100%,
+    linear-gradient(90deg,#fff5,transparent 5%,#10031680 8%,#fff3 9%,transparent 11%);
+  box-shadow: inset 1px 1px 2px #fff9, inset -1px -2px 3px #c4eaff88;
+}
+html:not(.reduzido) .livro:is(:hover,:focus-visible,:active) .livro-volume {
+  transform: translateY(-5%) scale(1.16) rotateX(var(--inclinacao,0deg)) rotateY(var(--giro,0deg));
+  transition-duration: .22s;
+}
+html.reduzido .livro { animation: none; }
+.livro-visor {
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 1000px);
+  border: 1px solid #ffffff70;
+  border-radius: 12px;
+  background: #0a1022;
+  pointer-events: auto;
+  cursor: zoom-out;
+}
+.livro-visor::backdrop { background: #030617ce; backdrop-filter: blur(9px); }
+.livro-visor img { width: 100%; max-height: 84vh; object-fit: contain; }
+.livro-visor button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #080915a8;
+  color: white;
+  font: 26px/1 sans-serif;
+}
+
+@font-face {
+  font-family: UnifrakturCook;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/UnifrakturCook.ttf') format('truetype');
+}
+.livro-titulo {
+  position: absolute;
+  bottom: 114%;
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: .2em;
+  color: #fcf0db;
+  white-space: nowrap;
+  font: 700 max(13px, calc(var(--largura) * .22))/1.1 UnifrakturCook, serif;
+  text-shadow: 0 2px #471421, 0 0 12px #e32a4555;
+  transition: text-shadow .35s;
+}
+.livro-titulo svg {
+  flex: none;
+  width: .85em;
+  height: .85em;
+  fill: #d61d39;
+  stroke: #ff9984;
+  stroke-width: .7;
+  filter: drop-shadow(0 0 5px #c019355e);
+}
+.livro:is(:hover, :focus-visible) .livro-titulo {
+  text-shadow: 0 2px #471421, 0 0 12px #fa344e;
+}
+@media (max-width: 540px) {
+  .livro-titulo { flex-direction: column; }
+}
+
+@font-face {
+  font-family: 'Josefin Sans';
+  src: url('../assets/fonts/JosefinSans.ttf') format('truetype');
+  font-display: swap;
+}
+.livro-volume::before {
+  content: '';
+  position: absolute;
+  right: 19%;
+  top: 97%;
+  width: 8%;
+  height: 16%;
+  background: var(--fita-livro, #d51a2e);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);
+}
+.livro-conjunto {
+  position: relative;
+  display: grid;
+}
+.livro-citacao {
+  position: absolute;
+  top: calc(100% + var(--largura) * .31 + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(23vw, clamp(178px, var(--largura) * 1.29, 238px));
+  margin: 0;
+  font: 400 clamp(14px, var(--largura) * .1, 17px)/1.32 'Josefin Sans', sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  color: #beebff;
+  text-shadow: 0 0 2px #76ceff99, 0 0 7px #168cffad, 0 0 15px #0873f657;
+  pointer-events: none;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .livros {
+    --largura: 19vw;
+    --distancia: 36vw;
+  }
+  .livro-citacao {
+    width: min(43vw, 184px);
+    left: auto;
+    right: calc(var(--largura) * .5 + var(--distancia) - 46vw);
+    transform: none;
+    top: max(calc(100% + var(--largura) * .32 + 5px), calc(50% + min(23vw, var(--tela) * .15) + 8px));
+  }
+}
+@media (max-height: 520px) {
+  .livro-citacao { width: min(31vw, 208px); font-size: 13px; }
+}
+
+/* O contador continua na última carta. No céu, o título ocupa o alto. */
+html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden; }
+.menu-memorias {
+  position: absolute;
+  top: max(env(safe-area-inset-top), min(2vh, 18px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(69vw, 15em);
+  margin: 0;
+  font: 600 clamp(16px, min(4.6vw, 3vh), 28px)/1.25 var(--fonte-mao);
+  color: #ffe4ac;
+  text-shadow: 0 0 12px #ffca6744;
+  text-align: center;
+  text-wrap: balance;
+}
+.menu-memorias::after {
+  content: '';
+  display: block;
+  width: 4.5em;
+  height: .34em;
+  margin: .22em auto 0;
+  border-bottom: 1.5px solid #ec4455;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 3px #ff244999);
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .menu-memorias { width: 72vw; top: 1vh; font-size: min(3.6vh, 2.7vw); }
+}
+
+@font-face {
+  font-family: Gruppo;
+  src: url('../assets/fonts/Gruppo.ttf') format('truetype');
+  font-display: swap;
+}
+.livro-charlotte {
+  position: absolute;
+  bottom: 114%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e6faff;
+  font: 400 max(16px, calc(var(--largura) * .242))/1 Gruppo, sans-serif;
+  letter-spacing: -.045em;
+  text-shadow: 0 0 3px #8fe6ff99, 0 0 10px #459dff80;
+}
+.livro-charlotte svg {
+  position: absolute;
+  right: -.5em;
+  top: -.15em;
+  width: 1.2em;
+  color: #66d4ff;
+  filter: drop-shadow(0 0 3px #3abaff99);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .livros { --largura: calc(var(--tela) * .166); gap: 12vh; }
 }

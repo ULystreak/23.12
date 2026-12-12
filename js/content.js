@@ -1060,6 +1060,24 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
      passam de novo e o link volta a começar do começo).
      ------------------------------------------------------------------------ */
   menu: {
+    tituloCeu: 'coisas que eu pra sempre vou lembrar de voce',
+    livros: [
+      { titulo: 'Black Clover', imagem: 'assets/images/livro-01.png', foco: '8% 50%', alt: 'Asta com asas negras sob um céu vermelho' },
+      {
+        imagem: 'assets/images/livro-02.png',
+        alt: 'O Morro dos Ventos Uivantes, de Emily Brontë',
+        lombada: 0x006479,
+        fita: '#359eff',
+        citacao: 'Ela é mais eu do que eu mesmo. Seja qual for a matéria de que as nossas almas são feitas, a minha e a dela são iguais...',
+      },
+      {
+        titulo: 'Charlotte', tema: 'charlotte',
+        imagem: 'assets/images/livro-03.png',
+        foco: '79% 100%', zoom: 1.17,
+        alt: 'Nao Tomori, de Charlotte, sob o céu estrelado',
+        lombada: 0x253e87, fita: '#8edcff',
+      },
+    ],
     // O nome de cada etiqueta, na ordem da viagem. Apague o texto de uma
     // (deixe '') para ela não aparecer.
     partes: {

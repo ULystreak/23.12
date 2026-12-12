@@ -42,7 +42,7 @@ const ONDA = 1.3; // s que dura a onda do toque parado
 // abaixo do contador, acima do meio. css/menu.css repete estas medidas no SVG.
 const CENTRO_Y = 0.34;
 const RAIO_ALTURA = 0.3;
-const RAIO_LARGURA = 0.56;
+const RAIO_LARGURA = 0.43;
 const INTERATIVO = 'a, button, input, textarea, select, label, [role="button"], [data-acao], #mini, #inventario';
 
 const VERTICE = /* glsl */ `
@@ -187,7 +187,8 @@ export function criarYinYang(mundo, amb) {
   const calmo = !!amb?.reduzido;
   let nivel = NIVEIS[amb?.nivel] || NIVEIS.baixo;
 
-  const { posicao, sortes, tom } = amostrar(nivel.pontos);
+  const limite = amb?.toque ? 7800 : 18000;
+  const { posicao, sortes, tom } = amostrar(Math.min(nivel.pontos, limite));
   const geometria = new THREE.BufferGeometry();
   geometria.setAttribute('position', new THREE.BufferAttribute(posicao, 3));
   geometria.setAttribute('aSorte', new THREE.BufferAttribute(sortes, 4));
@@ -253,7 +254,7 @@ export function criarYinYang(mundo, amb) {
       void main() {
         float r = length(vP);
         float d = max(0.,r-1.);
-        float halo = (.52*exp(-16.*d)+.24*exp(-2.7*d))*(1.-smoothstep(2.,2.5,r));
+        float halo = (.52*exp(-16.*d)+.24*exp(-2.7*d))*(1.-smoothstep(1.52,1.94,r));
         vec3 cor = vec3(.44,.66,1.);
         float alfa = halo;
         if (r < 1.01) {
@@ -279,7 +280,7 @@ export function criarYinYang(mundo, amb) {
         gl_FragColor = vec4(cor,alfa*uAparece*smoothstep(.52,1.,uJunta));
       }`,
   });
-  const disco = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), lunar);
+  const disco = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9), lunar);
   disco.frustumCulled = false;
   disco.renderOrder = -4.5;
   objeto.add(disco);
@@ -359,7 +360,7 @@ export function criarYinYang(mundo, amb) {
     }
 
     u.uAparece.value = estado.aparece;
-    u.uLuz.value *= 1 - 0.18 * estado.junta;
+    u.uLuz.value *= 1 - (amb?.toque ? .23 : .34) * estado.junta;
 
     const noPlano = (px, py, v) => {
       const ndc = pxParaNdc(px, py, tamanho.largura, tamanho.altura);
@@ -394,7 +395,7 @@ export function criarYinYang(mundo, amb) {
     const novo = NIVEIS[nome];
     if (!novo || novo.pontos >= nivel.pontos) return;
     nivel = novo;
-    geometria.setDrawRange(0, novo.pontos);
+    geometria.setDrawRange(0, Math.min(novo.pontos, limite));
   });
 
   // Só aparece depois de o programa compilar (sem engasgo), com guarda de 1,5 s.

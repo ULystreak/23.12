@@ -3,7 +3,7 @@
    ============================================================================
    A última cena. O nome ficou por contrato (a cena 'menu' do diretor, a etapa
    'menu:menu', ?cena=menu, a pílula data-acao="menu-ir"), mas aqui não há mais
-   menu: a folha da carta final vai embora, ele some, o contador fica pequeno
+   menu: a folha da carta final vai embora, ele some, o título fica
    no alto e o céu preto fica com os meteoros que se partem e com um yin-yang
    de partículas, com a cara da lua, que o dedo dela desmancha e que se refaz
    (js/mundo/yinyang.js, pedido só aqui).
@@ -11,8 +11,8 @@
    Sem WebGL o yin-yang é um SVG parado no mesmo lugar do céu, e os meteoros
    são os de CSS do fundo. No movimento reduzido tudo troca sob um véu.
 
-   O contador vem de js/cenas/resposta.js (criarDepois). Não lê nada de
-   conteudo.menu. Exporta cenaMenu(ctx, { frio }), que nunca resolve.
+   O contador vem de js/cenas/resposta.js (criarDepois). As capas vêm de
+   conteudo.menu.livros. Exporta cenaMenu(ctx, { frio }), que nunca resolve.
    ========================================================================== */
 
 import { el, svg, espera } from '../nucleo/util.js';
@@ -40,6 +40,66 @@ const YIN_YANG = `<svg class="menu-yinyang" viewBox="-60 -60 120 120" aria-hidde
   <circle class="menu-yy-aro" r="50"/>
 </svg>`;
 
+function montarLivros(secao, livros, calmo, mundo) {
+  if (!livros?.length) return;
+  const foto = el('img', { alt: '' });
+  const visor = el('dialog', { class: 'livro-visor', 'aria-label': 'Capa ampliada' }, [
+    foto, el('button', { type: 'button', 'aria-label': 'Fechar', texto: '×' }),
+  ]);
+  visor.addEventListener('click', () => visor.close());
+  secao.append(visor);
+  const lados = ['esquerda', 'direita'].map((lado) => {
+    const grupo = el('div', 'livros livros-' + lado);
+    secao.append(grupo);
+    return grupo;
+  });
+  livros.forEach((livro, i) => {
+    const { imagem, foco, alt, titulo, fita, citacao } = livro;
+    const capa = el('img', { alt: '', draggable: 'false', style: { objectPosition: foco || 'center' } });
+    const volume = el('span', 'livro-volume', [
+      el('span', 'livro-verso'), el('span', 'livro-folhas'), el('span', 'livro-lombo'),
+      el('span', 'livro-topo'), el('span', 'livro-capa', capa),
+    ]);
+    const botao = el('button', {
+      class: 'livro', type: 'button', 'aria-label': 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
+      onclick() {
+        foto.src = imagem;
+        foto.alt = alt;
+        visor.showModal();
+      },
+    }, volume);
+    if (livro.tema === 'charlotte') {
+      const orbita = svg('<svg viewBox="0 0 50 46" aria-hidden="true"><path d="M2 15Q48 -14 44 9Q42 21 26 34" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M26 21L27 32L36 25L28 34L39 35L28 36L34 44L27 38L26 46L25 37L16 43L23 36L13 35L24 34L17 26L25 32Z"/></svg>');
+      botao.append(el('span', 'livro-charlotte', [titulo, orbita]));
+      capa.style.transformOrigin = foco;
+      capa.style.transform = 'scale(' + livro.zoom + ')';
+    } else if (titulo) {
+      const trevo = svg(`<svg viewBox="-24 -24 48 48" aria-hidden="true">
+        ${[0,72,144,216,288].map(g => `<path transform="rotate(${g})" d="M0 0 C-2 -6 -15 -14 -8 -20 Q-4 -23 0 -18 Q4 -23 8 -20 C15 -14 2 -6 0 0Z"/>`).join('')}
+      </svg>`);
+      botao.append(el('span', 'livro-titulo', [trevo, titulo]));
+    }
+    if (fita) botao.style.setProperty('--fita-livro', fita);
+    const conjunto = el('div', 'livro-conjunto', botao);
+    if (citacao) {
+      const frase = el('blockquote', { class: 'livro-citacao', id: 'citacao-' + i, texto: '“' + citacao + '”' });
+      botao.setAttribute('aria-describedby', frase.id);
+      conjunto.append(frase);
+    }
+    conjunto.style.order = i;
+    capa.onload = async () => {
+      lados[i % 2].append(conjunto);
+      if (!mundo.ok) return;
+      try {
+        const { criarLivro } = await import('../mundo/livro.js');
+        criarLivro(mundo, botao, capa, i, calmo, livro);
+      } catch (erro) {
+        console.warn('[carta] usando a capa leve', erro);
+      }
+    };
+    capa.src = imagem;
+  });
+}
 export async function cenaMenu(ctx, { frio = false } = {}) {
   const { amb, mundo, musica, estado, diretor } = ctx;
   const gsap = ctx.gsap || window.gsap;
@@ -50,7 +110,7 @@ export async function cenaMenu(ctx, { frio = false } = {}) {
   diretor.etapa('menu'); // a bolsa volta pela regra do diretor
 
   const veu = el('div', { class: 'menu-veu' });
-  const secao = el('div', { class: 'menu', 'aria-hidden': 'true' }, veu);
+  const secao = el('div', { class: 'menu' }, veu);
   gsap.set(veu, { autoAlpha: 0 });
 
   function descartarFim() {
@@ -140,6 +200,14 @@ export async function cenaMenu(ctx, { frio = false } = {}) {
     gsap.fromTo(desenho, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, ease: 'none' });
   }
   if (calmo && doFim) gsap.to(veu, { autoAlpha: 0, duration: 0.5, ease: 'none' });
+
+  const titulo = ctx.conteudo.menu?.tituloCeu;
+  if (titulo) {
+    const cabecalho = el('h1', 'menu-memorias', titulo);
+    secao.append(cabecalho);
+    gsap.from(cabecalho, { opacity: 0, duration: calmo ? .4 : 1.2 });
+  }
+  montarLivros(secao, ctx.conteudo.menu?.livros, calmo, mundo);
 
   // O céu é o fim: a cena nunca termina, e o diretor não segue depois dela.
   await new Promise(() => {});

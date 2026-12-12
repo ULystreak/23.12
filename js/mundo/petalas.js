@@ -148,6 +148,7 @@ uniform vec2 uNevoa;
 uniform vec2 uPerto;
 uniform vec3 uLuzDir;
 uniform float uConcha;
+uniform float uCeu;
 uniform vec4 uProtege;
 uniform float uProtegeK;
 uniform vec4 uMagia;
@@ -181,6 +182,10 @@ void montar(vec3 centro, mat3 R, float tamanho, float rolagem, float extra, floa
     tamanho = mix(tamanho, min(tamanho, teto), k);
   }
   #endif
+  #ifdef CHUVA
+  // Limita o tamanho das pétalas que passam perto da câmera.
+  tamanho = mix(tamanho, min(tamanho * .92, .085 * max(prof,.1) / projectionMatrix[1][1]), uCeu);
+  #endif
   float unidade = tamanho / 1.62;
 
   // Círculo de confusão: só depende da distância ao plano de foco.
@@ -190,6 +195,18 @@ void montar(vec3 centro, mat3 R, float tamanho, float rolagem, float extra, floa
 
   float nev = smoothstep(uNevoa.x, uNevoa.y, prof);
   float a = alfa * smoothstep(uPerto.x, uPerto.y, prof) * (1.0 - nev);
+  #ifdef CHUVA
+  vec2 tela = vec2(projectionMatrix[0][0],projectionMatrix[1][1])*mvC.xy/max(.05,prof);
+  float aspecto = projectionMatrix[1][1]/projectionMatrix[0][0];
+  float lua = length((tela-vec2(0.,.34))*vec2(aspecto,1.))/min(.43*aspecto,.30);
+  float discoLua = 1.-smoothstep(.88,1.45,lua);
+  float titulo = smoothstep(.67,.86,tela.y)*(1.-smoothstep(.26,.55,abs(tela.x)));
+  float livroX = min(.74,.72/aspecto);
+  float faixaTexto = 1.-smoothstep(.16,.34,abs(tela.x-livroX));
+  if (aspecto < .92) faixaTexto = smoothstep(-.1,.22,tela.x);
+  float citacao = faixaTexto*smoothstep(-.55,-.24,tela.y)*(1.-smoothstep(.0,.15,tela.y));
+  a *= 1.-uCeu*max(.86*discoLua,.95*max(citacao,titulo));
+  #endif
   a *= max(1.0 / (1.0 + 1.5 * sLuz * sLuz), 0.15);
 
   #ifndef CHAO
@@ -283,6 +300,7 @@ uniform float uSopro;
 uniform float uTanFov;
 
 void main() {
+  if (aR2.y >= uDensidade * 1.06) { sumir(); return; }
   float t = uTempo;
   // Acima de 0,74 tomba sem parar; abaixo de 0,62 balança plana; entre os dois, mistura.
   float gira = smoothstep(0.62, 0.74, aR2.z);
@@ -300,6 +318,11 @@ void main() {
 
   // A caixa de ar segue a câmera: quem sai por um lado renasce pelo outro, e a
   // caminhada atravessa as pétalas sem criar nem apagar nenhuma.
+  // Uma brisa comum e uma oscilação curta ligada ao giro da pétala.
+  float brisa = sin(t*.64 + p.z*.54 + p.y*.38);
+  float asa = sin(2.1*fb + .65*brisa);
+  p.x += uCeu*(.16*brisa + .055*asa);
+  p.y += uCeu*(.055*sin(2.*fb) + .03*brisa);
   p.z += uDeriva;
   p = mod(p - uCentro + 0.5 * uCaixa, uCaixa) - 0.5 * uCaixa + uCentro;
 
@@ -328,6 +351,12 @@ void main() {
   float incl = (aR1.z - 0.5) * 2.6 + bal * mix(0.6, 0.2, gira) + gira * t * aR1.y;
   float rol = aR2.x * TAU + t * 0.12 * aR1.y;
   mat3 R = rotY(guinada) * rotX(incl - 1.5708) * rotZ(rol);
+  if (uCeu > .001) {
+    float bank = .64*bal + .23*asa + .25*brisa;
+    float tilt = .44 + .54*cos(fb) + .18*asa + gira*t*aR1.y;
+    mat3 vento = rotZ(rol + .39*bal) * rotY(bank) * rotX(tilt);
+    R = R*(1.-uCeu) + vento*uCeu;
+  }
 
   float tamanho = mix(uTamanho.x, uTamanho.y, aR1.w * aR1.w);
   montar(p, R, tamanho, rol + guinada * 0.5, 1.0, a, aR2.x, aR2.w);
@@ -336,6 +365,7 @@ void main() {
 
 #ifdef CHAO
 void main() {
+  if (aR2.y >= uDensidade * 1.06) { sumir(); return; }
   vec3 p = vec3(aSemente.x * uCaixa.x, 0.0, aSemente.z * uCaixa.z + uDeriva);
   p.xz = mod(p.xz - uCentro.xz + 0.5 * uCaixa.xz, uCaixa.xz) - 0.5 * uCaixa.xz + uCentro.xz;
   p.y = 0.012;
@@ -384,6 +414,7 @@ uniform vec3 uNevoaCor;
 uniform vec3 uLuzHora;
 uniform vec3 uChama;
 uniform float uCalor;
+uniform float uCeu;
 
 varying vec2 vP;
 varying vec2 vQ;
@@ -409,7 +440,15 @@ float petala(vec2 p, float forma, float nitidez) {
   float r2 = mix(0.6, 0.54, fract(forma * 5.3));
   float d = capsula(p - vec2(0.0, -0.43), 0.25, r2, 0.55);
 
-  float fundo = 0.05 * smoothstep(0.25, 0.9, fract(forma * 7.9)) * nitidez;
+  if (uCeu > .001) {
+    vec2 q = p;
+    q.x *= 1. + .18*(.55-q.y);
+    float recorte = .15*exp(-abs(q.x+.085*lado)*13.)*nitidez;
+    q.y += recorte*smoothstep(.36,.64,q.y);
+    float sakura = capsula(q-vec2(.0,-.51),.16,r2,.67);
+    d = mix(d,sakura,uCeu);
+  }
+  float fundo = (1.-uCeu)*0.05 * smoothstep(0.25, 0.9, fract(forma * 7.9)) * nitidez;
   float dn = length(p - vec2(lado * 0.3 + sign(lado) * 0.09, 0.12 + r2 + 0.11 - fundo)) - 0.11;
   float k = 0.07 * smoothstep(0.0, 0.02, fundo) + 0.0001;
   float h = clamp(0.5 - 0.5 * (d + dn) / k, 0.0, 1.0);
@@ -469,6 +508,24 @@ void main() {
   // a face de baixo. A névoa entra depois, para a pétala sumir na cor dela.
   float porBaixo = 0.5 + 0.5 * smoothstep(-0.3, 0.8, -nl);
   cor *= uLuzHora + uChama * (uCalor * porBaixo * 0.5);
+
+  if (uCeu > .001) {
+    // Dobras radiais finas e tecido translúcido nas bordas.
+    float x = vP.x + .08*(forma-.5)*vP.y;
+    float raiz = smoothstep(-.65,.68,vP.y);
+    float arco = atan(x,vP.y+.83);
+    float dobra = sin(8.*arco + forma*3. + .6*raiz);
+    float fibra = pow(.5+.5*cos(30.*arco+1.2*dobra),8.);
+    float transmissao = smoothstep(-.24,.02,d);
+    vec3 pigmento = mix(uCorBaseA,uCorBaseB,vDados.z);
+    vec3 ponta = mix(uCorBordaA,uCorBordaB,vDados.z);
+    vec3 seda = mix(pigmento*vec3(1.,.59,.81),ponta,sqrt(raiz));
+    seda *= .71+.26*abs(nl)+nitidez*(.105*dobra-.13*fibra*(1.-raiz));
+    seda = mix(seda,vec3(1.,.81,.91),.29*raiz+.24*transmissao+.11*max(-nl,0.));
+    seda += vec3(.13,.17,.27)*transmissao*(.3+veludo);
+    cor = mix(cor,seda,uCeu);
+    alfa *= 1.-uCeu*(.20+.12*transmissao+.17*liso);
+  }
 
   #ifdef CHAO
   float ds = petala(vP - vec2(0.05, -0.06), forma, 0.0);
@@ -609,6 +666,7 @@ export function criarPetalas(mundo, amb = mundo.amb) {
   // `comuns` é compartilhado por referência entre os três materiais: troque
   // `.value`, nunca o objeto. uNevoaCor é a própria cor da névoa da cena.
   const comuns = {
+    uCeu: { value: 0 },
     uFoco: { value: FOCO_PADRAO },
     uAbertura: { value: new THREE.Vector2(0.04, 0.008) },
     uNevoa: { value: new THREE.Vector2(3.8, 9.2) },
@@ -857,10 +915,12 @@ export function criarPetalas(mundo, amb = mundo.amb) {
 
   /* ---- caixa e quantidade ---- */
 
+  let noCeu = false;
   function ajustarQuantidade() {
     const q = QUANTIDADE[amb?.nivel] || QUANTIDADE.medio;
     const folga = clamp(largura / LARGURA_MINIMA, 1, FOLGA_TELA_LARGA);
-    geoChuva.instanceCount = Math.min(MAX_CHUVA, Math.round(q.chuva * folga));
+    // O limite vale para todo o volume, incluindo as que passam fora da tela.
+    geoChuva.instanceCount = noCeu ? (reduzido ? 6 : 12) : Math.min(MAX_CHUVA, Math.round(q.chuva * folga));
     geoChao.instanceCount = Math.min(MAX_CHAO, Math.round(q.chao * folga));
     geoVaga.setDrawRange(0, VAGALUMES[amb?.nivel] || VAGALUMES.medio);
   }
@@ -1303,7 +1363,13 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     tempoAgora = amortecer(tempoAgora, tempoAlvo, 1.6, dt);
     const magia = comuns.uMagia.value;
     magia.w = amortecer(magia.w, magiaAlvo, 3, dt);
-    const passo = dt * ritmo * tempoAgora;
+    const ceu = document.documentElement.dataset.cena === 'menu' ? 1 : 0;
+    if (noCeu !== !!ceu) {
+      noCeu = !!ceu;
+      ajustarQuantidade();
+    }
+    comuns.uCeu.value = amortecer(comuns.uCeu.value, ceu, 2, dt);
+    const passo = dt * ritmo * tempoAgora * (1 - .24 * comuns.uCeu.value);
     relogio += passo;
     camera.getWorldPosition(posCamera);
     if (desde < DESDE_TETO) {
@@ -1323,11 +1389,12 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     // Se a névoa da cena for trocada por outra, a referência segue a nova.
     if (cena.fog && comuns.uNevoaCor.value !== cena.fog.color) comuns.uNevoaCor.value = cena.fog.color;
 
-    uChuva.uDensidade.value = amortecer(uChuva.uDensidade.value, densidadeAlvo * tetoChuva, 0.9, dt);
+    uChuva.uDensidade.value = amortecer(uChuva.uDensidade.value, densidadeAlvo * (ceu ? 1 : tetoChuva), ceu ? 2.4 : .9, dt);
     uChuva.uCentro.value.set(rig.x, CHUVA_Y, rig.z - CHUVA_RECUO);
 
-    const alvoChao = desde < CHAO_ESPERA ? 0 : densidadeAlvo * tetoChao;
+    const alvoChao = ceu || desde < CHAO_ESPERA ? 0 : densidadeAlvo * tetoChao;
     uChao.uDensidade.value = amortecer(uChao.uDensidade.value, alvoChao, desde < CHAO_LENTO_ATE ? 0.32 : 0.9, dt);
+    malhaChao.visible = !ceu || uChao.uDensidade.value > .01;
     uChao.uCentro.value.set(rig.x, 0, rig.z - CHAO_RECUO);
 
     comuns.uFoco.value = amortecer(comuns.uFoco.value, focoAlvo, 2.2, dt);
@@ -1358,7 +1425,7 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     uVaga.uCentroZ.value = rig.z - VAGA_CENTRO;
     // Acompanham a densidade das pétalas, sem nunca sumir de todo enquanto há alguma.
     const alvoVaga = densidadeAlvo > 0 ? (0.6 + 0.4 * densidadeAlvo) * (0.7 + 0.3 * comuns.uCalor.value) : 0;
-    uVaga.uBrilho.value = amortecer(uVaga.uBrilho.value, alvoVaga, 0.7, dt);
+    uVaga.uBrilho.value = amortecer(uVaga.uBrilho.value, alvoVaga * (ceu ? .42 : 1), .9, dt);
     renderer?.getDrawingBufferSize?.(buffer);
     if (buffer.y > 0) {
       uVaga.uEscala.value = buffer.y * 0.5 * camera.projectionMatrix.elements[5];

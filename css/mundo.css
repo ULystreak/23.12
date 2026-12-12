@@ -182,16 +182,27 @@ html:has(#acoes > :not(.alvo-carta)) .fundo-veu-baixo { opacity: 1; }
 .fundo-meteoro > b {
   position: absolute;
   right: 0; top: -1px;
-  width: 24vmin; height: 2px;
+  width: 36vmin; height: 3px;
   border-radius: 2px;
   --cauda: #50bcff;
   --lado: -1;
   transform-origin: right center;
-  background: linear-gradient(90deg, transparent, var(--cauda) 75%, white);
+  background: linear-gradient(90deg, transparent, #996aff44 29%, var(--cauda) 80%, white);
   filter: drop-shadow(0 0 3px var(--cauda));
   opacity: 0;
   will-change: transform, opacity;
   animation: fundo-meteoro var(--ciclo) linear var(--espera) infinite paused;
+}
+.fundo-meteoro > b::after {
+  content: '';
+  position: absolute;
+  top: 50%; right: 0;
+  transform: translate(50%, -50%);
+  width: clamp(6px, 1.7vmin, 12px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 5px white, 0 0 12px 4px var(--cauda);
 }
 .fundo-meteoro > b + b {
   --cauda: #ff65b2;
@@ -337,3 +348,14 @@ html.com-fundo #dica::before {
   pointer-events: none;
 }
 html.com-fundo #dica:empty::before { display: none; }
+
+/* No céu final, as pétalas ficam suspensas sobre o fundo da noite. */
+html[data-cena="menu"] .leve-chao,
+html[data-cena="menu"] .leve-perto,
+html[data-cena="menu"] .leve-longe .leve-petala:nth-child(n+3),
+html[data-cena="menu"] .leve-meio .leve-petala:nth-child(n+2) { display: none; }
+html[data-cena="menu"] .leve-petala > b {
+  filter: saturate(1.2) brightness(1.08);
+  scale: 1;
+  opacity: .68;
+}

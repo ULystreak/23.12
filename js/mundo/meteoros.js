@@ -8,9 +8,9 @@
 
    Como o cometa, ficam a 3,2 m da câmera e somados por cima das copas: elas
    fecham o túnel, e um meteoro de verdade no céu ficaria escondido. São três
-   faixas por meteoro com uma textura só (256 × 32), nenhuma passada de tela.
+   faixas por meteoro com um shader compartilhado, nenhuma passada de tela.
 
-   Um lançamento a cada 2 a 4,5 s (a metade no céu do fim, com chuva()), de 1 a
+   Um lançamento a cada 2 a 4,5 s (mais espaçados no céu final), de 1 a
    3 meteoros, com até 6, 4 ou 2 no céu ao mesmo tempo conforme o nível (alto,
    médio, baixo), sorteados por semente: a mesma chuva em toda abertura.
    No movimento reduzido: um só, raro e lento, que não se parte.
@@ -23,58 +23,65 @@ import { clamp, suave, semente } from '../nucleo/util.js';
 const DISTANCIA = 3.2; // m à frente da câmera, a mesma do cometa
 const QUEBRA = 0.4; // a fração do caminho em que ele se parte
 const MAXIMO = { alto: 6, medio: 4, baixo: 2 }; // quantos no céu ao mesmo tempo
-const COR_INTEIRO = 0xcfe2ff;
-const COR_ROSA = 0xff65b2;
-const COR_AZUL = 0x50bcff;
-// A cabeça na textura (u de 0 a 1): a faixa gira e cresce em volta dela.
-const CABECA_U = 244 / 256;
-
+const COR_INTEIRO = [0.53, 0.77, 1.0];
+const COR_ROSA = [1.0, 0.22, 0.54];
+const COR_AZUL = [0.12, 0.72, 1.0];
 const faixa = (a, b, x) => suave((x - a) / (b - a));
 
-/** A faixa de luz: cauda que afina para a esquerda e a cabeça clara à direita. */
-function pintarMeteoro() {
-  const tela = document.createElement('canvas');
-  tela.width = 256;
-  tela.height = 32;
-  const g = tela.getContext('2d');
-  if (!g) return tela;
-  g.globalCompositeOperation = 'lighter';
-  const bola = (x, r, alfa) => {
-    const grad = g.createRadialGradient(x, 16, 0, x, 16, r);
-    grad.addColorStop(0, `rgba(255, 255, 255, ${alfa.toFixed(4)})`);
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(x, 16, r, 0, Math.PI * 2);
-    g.fill();
-  };
-  for (let i = 0; i < 70; i++) {
-    const s = i / 69;
-    bola(244 - 240 * s, 1.4 + 7 * (1 - s) ** 0.7, 0.2 * (1 - s) ** 1.7);
-  }
-  bola(244, 11, 1);
-  return tela;
-}
+// A cabeça mantém o diâmetro quando a cauda nasce. Todas as distâncias
+// são frações do comprimento da faixa, inclusive no eixo transversal.
+const VERTICE = `
+  varying vec2 vP;
+  void main() {
+    vP = vec2(.88-uv.x, (uv.y-.5)*.25);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+  }`;
+const FRAGMENTO = `
+  uniform vec3 cor;
+  uniform float alcance, luz, pulso, curva, fase;
+  varying vec2 vP;
+  float gauss(float x) { return exp(-x*x); }
+  void main() {
+    float x = vP.x;
+    float y = vP.y - curva*x*x;
+    float raio = length(vec2(x,y));
+    float r = raio / (1. + .38*pulso);
+    float t = clamp(x / max(.001, alcance),0.,1.);
+    float cauda = smoothstep(-.012,.016,x)*(1.-t)*(1.-t);
+    float eixo = y + .004*t*sin(14.*t-fase);
+    float fita = gauss(eixo/(.006-.004*t));
+    float nevoa = gauss(eixo/(.025+.032*t));
+    float fio = gauss((eixo-.032*t)/.0023)+gauss((eixo+.023*t)/.002);
+    vec3 violeta = vec3(.48,.24,1.);
+    vec3 plasma = mix(cor,violeta,smoothstep(.05,.87,t)*.76);
+    vec3 rgb = plasma*cauda*(.43*nevoa+.91*fita+.43*fio);
+    rgb += cor*(.36*gauss(r/.047)+.85*gauss(r/.021));
+    rgb += vec3(1.,.97,.93)*(1.35*gauss(r/.011)+.47*cauda*gauss(eixo/.0027));
+    rgb += pulso*vec3(.88,.74,1.)*gauss(y/.0028)*gauss(x/.076);
+    gl_FragColor = vec4(rgb,luz);
+  }`;
 
 export function criarMeteoros(mundo, amb) {
   const { THREE, cena, camera, renderer } = mundo;
   const sorte = semente(2312);
 
-  const mapa = new THREE.CanvasTexture(pintarMeteoro());
-  mapa.colorSpace = THREE.SRGBColorSpace;
   const geometria = new THREE.PlaneGeometry(1, 1);
-  geometria.translate(0.5 - CABECA_U, 0, 0);
+  geometria.translate(-.38, 0, 0);
 
   const grupo = new THREE.Group();
   grupo.name = 'meteoros';
   const malha = (cor) => {
     const m = new THREE.Mesh(
       geometria,
-      new THREE.MeshBasicMaterial({
-        map: mapa,
-        color: cor,
+      new THREE.ShaderMaterial({
+        vertexShader: VERTICE,
+        fragmentShader: FRAGMENTO,
+        uniforms: {
+          cor: { value: new THREE.Vector3(...cor) },
+          alcance: { value: 0 }, luz: { value: 0 }, pulso: { value: 0 },
+          curva: { value: 0 }, fase: { value: 0 },
+        },
         transparent: true,
-        opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         fog: false,
@@ -96,7 +103,6 @@ export function criarMeteoros(mundo, amb) {
   let pronto = false;
   const liberar = () => { pronto = true; };
   try {
-    renderer.initTexture?.(mapa);
     Promise.resolve(renderer.compileAsync?.(grupo, camera, cena)).then(liberar, liberar);
   } catch {
     liberar();
@@ -105,6 +111,7 @@ export function criarMeteoros(mundo, amb) {
 
   let forca = 0; // o breu da hora: 0 antes da mão, 1 com o céu preto
   let falta = 1.2; // s até o próximo lançamento
+  let passagem = 0;
   let ritmo = 1; // multiplica a espera entre lançamentos
 
   function apagar(m) {
@@ -119,14 +126,20 @@ export function criarMeteoros(mundo, amb) {
     const calmo = amb?.reduzido;
     const lado = sorte() < 0.5 ? -1 : 1;
     const queda = 0.45 + 0.3 * sorte(); // rad abaixo da horizontal
-    const quantos = calmo ? 1 : 1 + (sorte() < 0.6) + (sorte() < 0.3);
+    const quantos = calmo || ritmo > 1 ? 1 : 1 + (sorte() < 0.6) + (sorte() < 0.3);
     const livres = meteoros.slice(0, calmo ? 1 : MAXIMO[amb?.nivel] || MAXIMO.baixo).filter((m) => !m.vivo);
     let atraso = 0;
     for (const m of livres.slice(0, quantos)) {
-      const q = queda + 0.12 * (sorte() - 0.5);
+      // Em retrato a lua ocupa o centro. Alterna o arco acima dos livros
+      // com a faixa livre abaixo da citação, mantendo a queda diagonal.
+      const retrato = ritmo > 1 && meiaL < meiaA;
+      const baixo = retrato && passagem++ % 2 === 0;
+      const variacao = sorte();
+      const q = retrato ? Math.atan((baixo ? .235 : .138) * meiaA / meiaL)
+        : queda + .12 * (variacao - .5);
       // O caminho cabe na faixa do céu: do alto da tela até pouco acima do meio.
-      const caminho = Math.min(2.6 * meiaL, (0.85 * meiaA) / Math.sin(q));
-      const meioX = meiaL * (1.2 * sorte() - 0.6);
+      const caminho = retrato ? 2.18 * meiaL / Math.cos(q) : Math.min(2.6 * meiaL, (0.85 * meiaA) / Math.sin(q));
+      const meioX = meiaL * (sorte() - .5) * (meiaL < meiaA ? .65 : 1.2);
       m.vivo = true;
       m.t = -atraso;
       m.dur = (2.6 + 1.2 * sorte()) * (calmo ? 2.4 : 1);
@@ -134,8 +147,14 @@ export function criarMeteoros(mundo, amb) {
       m.caminho = caminho;
       m.x0 = meioX - 0.5 * caminho * Math.cos(m.angulo);
       m.y0 = meiaA * (0.98 - 0.1 * sorte());
-      m.cauda = meiaA * (0.42 + 0.2 * sorte());
+      m.cauda = Math.min(meiaA, 1.55 * meiaL) * (.79 + .22 * sorte());
       m.abre = calmo ? 0 : (0.29 + 0.09 * sorte()) * (sorte() < 0.5 ? -1 : 1); // rad que o pedaço rosa se afasta da rota
+      if (retrato) {
+        m.x0 = -lado * 1.09 * meiaL;
+        m.y0 = meiaA * ((baixo ? -.34 : .86) + .045 * (variacao - .5));
+        m.abre *= baixo ? .9 : .55;
+        m.cauda *= .89;
+      }
       atraso += 0.3 + 0.5 * sorte();
     }
     falta = calmo ? 14 + 10 * sorte() : (2 + 2.5 * sorte()) * ritmo;
@@ -149,26 +168,30 @@ export function criarMeteoros(mundo, amb) {
       apagar(m);
       return;
     }
-    const s = p * m.caminho;
-    const corte = m.abre ? Math.max(0, s - QUEBRA * m.caminho) : 0; // quanto andou depois da quebra
+    const s = p * (.86 + .14*p) * m.caminho;
+    const corte = m.abre ? Math.max(0, s - QUEBRA * (.86 + .14*QUEBRA) * m.caminho) : 0; // quanto andou depois da quebra
     const lampejo = m.abre ? Math.exp(-(((p - QUEBRA) / 0.04) ** 2)) : 0; // o clarão da quebra
     const luz = forca * faixa(0, 0.1, p) * (1 + 0.8 * lampejo);
     // `passo`: quanto do caminho depois da quebra o pedaço anda (os soltos ficam para trás).
     const por = (obj, giro, escala, brilho, passo, solto) => {
-      // A cabeça vem pela rota até a quebra e, dali, sai girada de `giro`.
-      const a = m.angulo + giro;
+      // O desvio cresce ao longo do voo. A faixa fica tangente à curva
+      // e o shader reconstrói o caminho já percorrido a partir da cabeça.
       const andou = corte * passo;
-      obj.position.set(
-        m.x0 + Math.cos(m.angulo) * (s - corte) + Math.cos(a) * andou,
-        m.y0 + Math.sin(m.angulo) * (s - corte) + Math.sin(a) * andou,
-        -DISTANCIA,
-      );
-      obj.rotation.z = a;
-      // A cauda cresce na entrada; a de um pedaço solto nasce na quebra e cresce com o que ele andou.
-      let c = m.cauda * escala * faixa(0, 0.16, p);
-      if (solto) c = Math.min(c, andou + 0.04 * m.cauda);
-      obj.scale.set(c, m.cauda * escala * 0.16, 1);
-      obj.material.opacity = clamp(luz * brilho);
+      const k = giro * .32 / m.caminho;
+      const desvio = andou * (giro * .77 + k * andou);
+      const tangente = giro * .77 + 2 * k * andou;
+      const frente = s - corte + andou;
+      const c = Math.cos(m.angulo), sen = Math.sin(m.angulo);
+      obj.position.set(m.x0 + c*frente - sen*desvio, m.y0 + sen*frente + c*desvio, -DISTANCIA);
+      obj.rotation.z = m.angulo + Math.atan(tangente);
+      const comprimento = m.cauda * escala;
+      obj.scale.set(comprimento, comprimento * .25, 1);
+      const u = obj.material.uniforms;
+      u.alcance.value = Math.min(.88, (solto ? andou : frente) / comprimento);
+      u.luz.value = clamp(luz * brilho);
+      u.pulso.value = lampejo;
+      u.curva.value = k * comprimento / Math.pow(1 + tangente*tangente, 1.5);
+      u.fase.value = 7 * m.t;
       obj.visible = true;
     };
     const brilho = 1 - faixa(0.78, 1, p);
@@ -177,7 +200,7 @@ export function criarMeteoros(mundo, amb) {
       return;
     }
     // A antiga cabeça fica no vértice enquanto o rastro se dissipa.
-    const resto = 1 - faixa(QUEBRA, QUEBRA + 0.14, p);
+    const resto = 1 - faixa(QUEBRA, QUEBRA + 0.19, p);
     if (resto > 0) por(m.inteiro, 0, 1, resto, 0, false);
     else m.inteiro.visible = false;
     const nasce = faixa(QUEBRA, QUEBRA + 0.025, p);
@@ -191,7 +214,7 @@ export function criarMeteoros(mundo, amb) {
       forca = clamp(Number(e?.breu) || 0);
     },
     chuva() {
-      ritmo = 0.5;
+      ritmo = 1.65;
       falta = Math.min(falta, 1.5);
     },
     // No aoQuadro do mundo: depois da câmera, antes do render.
