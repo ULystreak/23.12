@@ -1,6 +1,7 @@
 /* Livro em espaço de câmera. Uma unidade corresponde à largura da capa.
    O botão no palco preserva a navegação por teclado e a versão sem WebGL. */
 export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f22, fita: corFita = 0xd51a2e, zoom = 1 }) {
+  const preto = botao.classList.contains('livro-preto');
   const T = mundo.THREE;
   const gsap = window.gsap;
   const livro = new T.Group();
@@ -47,7 +48,7 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
           float faixa = R.x + .43*R.y - .27 + .12*sin(.85*tempo) - cursor.x*.34;
           float reflexo = exp(-32.*faixa*faixa);
           vec3 prata = vec3(.83,.92,1.);
-          vec3 ouro = vec3(1.,.73,.36);
+          vec3 ouro = ${preto ? 'vec3(.008)' : 'vec3(1.,.73,.36)'};
           vec3 cor;
           ${trecho}
           gl_FragColor = vec4(cor,1.);
@@ -150,12 +151,22 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   const frase = botao.parentElement.querySelector('.livro-citacao');
   const ponta = new T.Vector3();
   const baseFita = marcador.position.y + pos.getY(pos.count-1);
+  // A arte usa a resolução da tela mesmo quando a GPU reduz o canvas.
+  // A perspectiva CSS tem o mesmo centro e distância focal da câmera 3D.
+  const frente = document.createElement('span');
+  frente.className = 'livro-arte';
+  frente.append(capa.cloneNode());
+  botao.append(frente);
   let largura = 0;
   let pose;
   const medir = () => {
     const caixa = botao.getBoundingClientRect();
     largura = caixa.width;
     pose = mundo.retanguloParaPose(caixa,livro);
+    const px = largura / pose.escala.x;
+    botao.style.perspective = (-pose.posicao.z * px) + 'px';
+    botao.style.perspectiveOrigin = (largura/2 - pose.posicao.x*px) + 'px ' +
+      (caixa.height/2 + pose.posicao.y*px) + 'px';
   };
   const observador = new ResizeObserver(medir);
   observador.observe(botao.parentElement);
@@ -165,7 +176,7 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   mundo.camera.add(livro);
   let t = indice*1.7;
   const parar = mundo.aoQuadro(dt => {
-    livro.visible = !document.documentElement.classList.contains('relendo');
+    livro.visible = !document.documentElement.classList.contains('relendo') && !botao.classList.contains('livro-ausente');
     t += dt * (calmo ? .63 : 1);
     const onda = Math.sin(t*1.36) * (calmo ? .48 : 1);
     const escala = pose.escala.x;
@@ -174,6 +185,9 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
     livro.position.y += escala*subida;
     livro.scale.setScalar(escala*estado.entrada*(1+(calmo ? .045 : .13)*estado.hover));
     livro.rotation.set(.042*onda+.11*estado.y, .052*Math.sin(t*.94)+.12*estado.x, 0);
+    const fator = livro.scale.x / escala;
+    frente.style.transform = `translateY(${-largura*subida}px) rotateX(${-livro.rotation.x}rad) rotateY(${livro.rotation.y}rad) translateZ(${.121*largura*fator}px) scale(${fator})`;
+    frente.style.setProperty('--vidro', (68 - estado.x*42 + Math.sin(t*.85)*14) + '%');
     marcador.rotation.z = .09*Math.sin(t*1.36-.7);
     if (frase) {
       // Projeta a ponta da fita no mesmo quadro, sem medir o DOM durante o voo.

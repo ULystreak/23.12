@@ -1077,6 +1077,17 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
         alt: 'Nao Tomori, de Charlotte, sob o céu estrelado',
         lombada: 0x253e87, fita: '#8edcff',
       },
+      {
+        titulo: 'your name.', tema: 'yourname',
+        imagem: 'assets/images/livro-04.png',
+        alt: 'Taki e Mitsuha sob as duas caudas do cometa em Your Name',
+        lombada: 0x155093, fita: '#ed163b',
+      },
+      {
+        tema: 'misterio', imagem: 'assets/images/livro-misterio.svg',
+        alt: 'Livro preto com um ponto de interrogação dourado',
+        lombada: 0x080808, fita: '#080808',
+      },
     ],
     // O nome de cada etiqueta, na ordem da viagem. Apague o texto de uma
     // (deixe '') para ela não aparecer.

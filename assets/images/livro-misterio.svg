@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="710" height="1000" viewBox="0 0 710 1000">
+  <defs>
+    <linearGradient id="preto" x2=".85" y2="1">
+      <stop stop-color="#121214"/><stop offset=".48" stop-color="#030304"/><stop offset="1" stop-color="#0c0c0f"/>
+    </linearGradient>
+    <linearGradient id="ouro" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ba7723"/><stop offset=".18" stop-color="#fff0a9"/>
+      <stop offset=".39" stop-color="#e3ae49"/><stop offset=".55" stop-color="#fff5bc"/>
+      <stop offset=".78" stop-color="#c58527"/><stop offset="1" stop-color="#ffe292"/>
+    </linearGradient>
+    <linearGradient id="vinco">
+      <stop stop-color="#323235"/><stop offset=".28" stop-color="#101012"/>
+      <stop offset=".77"/><stop offset=".85" stop-color="#262626"/><stop offset="1" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="710" height="1000" fill="url(#preto)"/>
+  <rect width="73" height="1000" fill="url(#vinco)"/>
+  <path fill="url(#ouro)" stroke="#ffd782" stroke-width="2" fill-rule="evenodd"
+    d="M355 575 C333 472 437 461 437 365 C437 307 411 278 359 278 C313 278 281 303 282 336 C344 356 310 430 259 406 C192 373 242 254 368 254 C461 254 516 305 516 372 C516 471 366 485 381 575 Z M368 624 a42 42 0 1 0 0 84 a42 42 0 1 0 0 -84"/>
+</svg>

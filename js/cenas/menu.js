@@ -40,6 +40,64 @@ const YIN_YANG = `<svg class="menu-yinyang" viewBox="-60 -60 120 120" aria-hidde
   <circle class="menu-yy-aro" r="50"/>
 </svg>`;
 
+function abrirMisterio(botao, imagem, calmo) {
+  const gsap = window.gsap;
+  const origem = (botao.querySelector('.livro-arte') || botao).getBoundingClientRect();
+  const fechar = el('button', { class: 'misterio-fechar', 'aria-label': 'Fechar livro', texto: '×' });
+  const pagina = lado => el('div', 'misterio-pagina misterio-' + lado);
+  const esquerda = pagina('esquerda');
+  const direita = pagina('direita');
+  const capa = el('div', 'misterio-capa', [
+    el('img', { src: imagem, alt: '', draggable: 'false' }), esquerda,
+  ]);
+  const folhas = [0, 1, 2].map(() => el('div', 'misterio-folha'));
+  const volume = el('div', 'misterio-volume', [direita, ...folhas, capa]);
+  const palco = el('div', 'misterio-palco', volume);
+  const dialogo = el('dialog', { class: 'misterio', 'aria-label': 'Livro misterioso' }, [palco, fechar]);
+  document.body.append(dialogo);
+  dialogo.showModal();
+  botao.classList.add('livro-ausente');
+  const caixa = volume.getBoundingClientRect();
+  const dx = origem.left + origem.width/2 - caixa.left;
+  const dy = origem.top + origem.height/2 - caixa.top - caixa.height/2;
+  const voltar = () => {
+    botao.classList.remove('livro-ausente');
+    dialogo.close();
+    dialogo.remove();
+    animacao.kill();
+  };
+  const animacao = gsap.timeline({ onReverseComplete: voltar });
+  // A capa muda de face quando fica de perfil, inclusive ao fechar.
+  gsap.set(capa, { z: 5, rotationY: 0 });
+  folhas.forEach((folha, i) => gsap.set(folha, { z: i + 1, rotationY: 0 }));
+  const dur = calmo ? .22 : .86;
+  animacao.fromTo(dialogo, { '--sombra': 0 }, { '--sombra': .88, duration: dur }, 0)
+    .from(fechar, { opacity: 0, duration: .2 }, 0)
+    .fromTo(volume, {
+      xPercent: -50, x: dx, y: dy, scale: origem.width/caixa.width, rotationX: 0,
+    }, {
+      x: 0, y: 0, scale: calmo ? 1 : 1.16, rotationX: calmo ? 0 : -5,
+      duration: dur, ease: 'power3.inOut',
+    }, 0)
+    .to(volume, { xPercent: 0, scale: 1, rotationX: 0, duration: dur, ease: 'power2.inOut' }, dur)
+    .to(capa, { z: 0, rotationY: -180, duration: dur, ease: 'power2.inOut' }, dur)
+    .set(capa.querySelector('img'), { visibility: 'hidden' }, dur*1.5)
+    .set(capa, { zIndex: 1 }, dur*1.5)
+    .set(folhas, { zIndex: 2 }, dur*1.5)
+    .to(folhas.slice().reverse(), {
+      z: 0, rotationY: -180, duration: dur*.85, stagger: dur*.09, ease: 'power2.inOut',
+    }, dur*1.17)
+    .from(direita, { filter: 'brightness(.48)', duration: dur, ease: 'power2.out' }, dur*1.25);
+  animacao.set(folhas, { visibility: 'hidden' }, dur*2.2);
+  const sair = () => {
+    if (animacao.time() === 0) voltar();
+    else animacao.timeScale(1.65).reverse();
+  };
+  fechar.onclick = sair;
+  dialogo.oncancel = e => { e.preventDefault(); sair(); };
+  dialogo.onclick = e => { if (e.target === palco || e.target === dialogo) sair(); };
+}
+
 function montarLivros(secao, livros, calmo, mundo) {
   if (!livros?.length) return;
   const foto = el('img', { alt: '' });
@@ -48,27 +106,32 @@ function montarLivros(secao, livros, calmo, mundo) {
   ]);
   visor.addEventListener('click', () => visor.close());
   secao.append(visor);
-  const lados = ['esquerda', 'direita'].map((lado) => {
+  const lados = ['esquerda', 'direita', 'centro'].map((lado) => {
     const grupo = el('div', 'livros livros-' + lado);
     secao.append(grupo);
     return grupo;
   });
   livros.forEach((livro, i) => {
     const { imagem, foco, alt, titulo, fita, citacao } = livro;
+    const misterio = livro.tema === 'misterio';
     const capa = el('img', { alt: '', draggable: 'false', style: { objectPosition: foco || 'center' } });
     const volume = el('span', 'livro-volume', [
       el('span', 'livro-verso'), el('span', 'livro-folhas'), el('span', 'livro-lombo'),
       el('span', 'livro-topo'), el('span', 'livro-capa', capa),
     ]);
     const botao = el('button', {
-      class: 'livro', type: 'button', 'aria-label': 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
+      class: misterio ? 'livro livro-preto' : 'livro', type: 'button', 'aria-label': misterio ? 'Abrir livro misterioso' : 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
       onclick() {
+        if (misterio) return abrirMisterio(botao, imagem, calmo);
         foto.src = imagem;
         foto.alt = alt;
         visor.showModal();
       },
     }, volume);
-    if (livro.tema === 'charlotte') {
+    if (livro.tema === 'yourname') {
+      const fio = svg('<svg viewBox="0 0 150 22" aria-hidden="true"><path d="M1 13C30 0 48 22 75 11S95 1 89 8S65 20 71 9S83 25 149 5"/><path d="M1 15C30 2 48 24 75 13S95 3 89 10S65 22 71 11S83 27 149 7"/></svg>');
+      botao.append(el('span', 'livro-yourname', [titulo, fio]));
+    } else if (livro.tema === 'charlotte') {
       const orbita = svg('<svg viewBox="0 0 50 46" aria-hidden="true"><path d="M2 15Q48 -14 44 9Q42 21 26 34" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M26 21L27 32L36 25L28 34L39 35L28 36L34 44L27 38L26 46L25 37L16 43L23 36L13 35L24 34L17 26L25 32Z"/></svg>');
       botao.append(el('span', 'livro-charlotte', [titulo, orbita]));
       capa.style.transformOrigin = foco;
@@ -88,7 +151,7 @@ function montarLivros(secao, livros, calmo, mundo) {
     }
     conjunto.style.order = i;
     capa.onload = async () => {
-      lados[i % 2].append(conjunto);
+      lados[misterio ? 2 : i % 2].append(conjunto);
       if (!mundo.ok) return;
       try {
         const { criarLivro } = await import('../mundo/livro.js');
