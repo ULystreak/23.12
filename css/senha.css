@@ -550,3 +550,143 @@ html.reduzido .senha-traco { transform: none; }
   .senha .senha-traco { transition-duration: 0.01ms; }
   .senha .senha-traco { transform: none; }
 }
+
+/* Entre a lanterna e os discos, só a mensagem e o fio. */
+.convite {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+  padding: calc(var(--seguro-topo) + 24px) max(20px,var(--seguro-dir)) calc(var(--seguro-base) + 24px) max(20px,var(--seguro-esq));
+  background: #020205;
+  isolation: isolate;
+  overflow-x: hidden;
+  text-align: center;
+}
+.convite-mensagem, .convite-partes {
+  width: min(100%, 26rem);
+  margin: auto;
+  flex: none;
+}
+.convite h1 {
+  font: 400 clamp(3rem,13vw,4.5rem)/1.27 Sacramento, var(--fonte-mao);
+  color: var(--ouro-claro);
+  text-shadow: var(--brilho-ouro);
+}
+.convite :is(h1,h2):focus { outline: none; }
+.convite-fio {
+  width: min(75%,18rem);
+  margin: -.45rem auto clamp(1rem,4vh,2.5rem);
+  fill: none;
+  stroke: var(--fio);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--fio-brilho));
+  mask-image: linear-gradient(90deg,transparent,black 24% 76%,transparent);
+}
+.convite p {
+  font: 400 clamp(1.35rem,5.8vw,1.85rem)/1.5 var(--fonte-titulo);
+  text-wrap: balance;
+  color: var(--luar);
+}
+.convite .convite-pergunta {
+  margin-top: .8rem;
+  font: 600 clamp(1.12rem,4.8vw,1.4rem)/1.5 var(--fonte-mao);
+  color: var(--ouro-claro);
+}
+.convite-acoes {
+  display: grid;
+  justify-items: center;
+  margin-top: clamp(1.75rem,6vh,3.5rem);
+  gap: 10px;
+}
+.convite button, .convite a {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 8px 20px;
+  font-size: 1rem;
+  touch-action: manipulation;
+}
+.convite .convite-iniciar {
+  position: relative;
+  overflow: hidden;
+  min-width: 12rem;
+  min-height: 52px;
+  border-radius: 999px;
+  color: var(--tinta);
+  background: linear-gradient(155deg,var(--ouro-claro) 10%,var(--ouro) 85%);
+  box-shadow: inset 0 0 0 1px var(--ouro-claro), 0 3px 28px rgba(233,194,122,.16);
+  letter-spacing: .05em;
+  font-weight: 600;
+}
+.convite-menu { margin: auto; color: var(--luar-suave); }
+.convite-partes { max-width: 21rem; }
+.convite-partes h2 { color: var(--ouro-claro); margin-bottom: 16px; font-size: 1.75rem; }
+.convite-partes a {
+  margin-top: 8px;
+  text-decoration: none;
+  color: var(--luar);
+  border-bottom: 1px solid var(--fio-ouro);
+}
+.convite-partes a:last-of-type { color: var(--ouro-claro); }
+.convite-partes button { margin-top: 12px; }
+.convite-ceu {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 38%, #24172a55, transparent 60%);
+}
+.convite-ceu i {
+  position: absolute; width: 2px; height: 2px; border-radius: 50%;
+  background: #fff1d3; box-shadow: 0 0 6px #f1bb63; opacity: .55;
+}
+.convite-ceu i:nth-child(3n) { width: 1px; height: 1px; background: #aaccff; }
+.convite-lua {
+  width: clamp(83px,16vh,130px); margin: 0 auto clamp(15px,3vh,32px);
+  fill: #fff1c9; filter: drop-shadow(0 0 14px #ffb85165);
+}
+.convite-estrela { transform-origin: 83px 29px; }
+.convite-luz {
+  position: absolute; pointer-events: none; width: 80vmin; height: 80vmin;
+  margin: -40vmin; border-radius: 50%;
+  background: radial-gradient(#fffce6, #ffda89aa 14%, #ff993133 41%, transparent 70%);
+}
+.convite-iniciar::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 27%, #fff9d999, transparent 70%);
+  transform: translateX(-110%);
+}
+.convite-viagem { max-width: 15em; margin-inline: auto; }
+.convite :is(button,a):active { opacity: .86; }
+@keyframes convite-aparecer { from { opacity: 0; transform: translateY(10px); } }
+@keyframes convite-acender { from { opacity: 0; } }
+@keyframes convite-desenho { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes convite-cintilar { from { opacity: .16; } to { opacity: .94; } }
+@keyframes convite-pulsar { 50% { transform: scale(.72); opacity: .62; } }
+@keyframes convite-reflexo { to { transform: translateX(110%); } }
+@keyframes convite-botoes {
+  from { visibility: hidden; opacity: 0; transform: translateY(9px); }
+  1% { visibility: visible; }
+  to { opacity: 1; transform: none; }
+}
+  html:not(.reduzido) .convite { animation: convite-acender .45s ease-out; }
+  html:not(.reduzido) .convite-ceu i { animation-name: convite-cintilar; animation-duration: 3s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+  html:not(.reduzido) .convite-estrela { animation: convite-pulsar 2.6s ease-in-out infinite; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) h1 { animation: convite-aparecer .86s .3s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-fio path { stroke-dasharray: 1; animation: convite-desenho 1.32s .72s ease-in-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-viagem { animation: convite-aparecer .78s 1.38s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-pergunta { animation: convite-aparecer .72s 2.22s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-acoes { animation: convite-botoes .55s 2.95s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-iniciar::after { animation: convite-reflexo 1.28s 3.36s ease-in-out; }
+  html:not(.reduzido) .convite-partes, html:not(.reduzido) .convite-mensagem.revista { animation: convite-aparecer .35s ease-out; }
+  html:not(.reduzido) .convite :is(button,a) { transition: transform .16s ease-out, opacity .16s ease-out; }
+  html:not(.reduzido) .convite :is(button,a):hover { transform: translateY(-2px); }
+  html:not(.reduzido) .convite :is(button,a):active { transform: scale(.96); }
+@media (max-height: 550px) {
+  .convite-lua { width: 68px; margin-bottom: 4px; }
+  .convite h1 { font-size: 2.6rem; }
+  .convite-fio { margin-bottom: 5px; width: 160px; }
+  .convite p { font-size: 1.2rem; }
+  .convite .convite-pergunta { margin-top: 4px; }
+  .convite-acoes { margin-top: 14px; gap: 0; }
+}

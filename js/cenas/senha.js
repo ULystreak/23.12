@@ -19,7 +19,7 @@
    Não é segurança: o código está em content.js (senha.codigo). É um ritual.
    ========================================================================== */
 
-import { el, svg, espera } from '../nucleo/util.js';
+import { el, svg, espera, enderecoDaCena } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { aquecerAbertura } from './abertura.js';
 
@@ -437,6 +437,92 @@ export async function cenaSenha(ctx) {
     raiz.removeEventListener('click', aoTocar);
   }
   forma.remove();
+  if (dados.convite) await convidar(ctx, dados.convite);
+}
+
+async function convidar(ctx, texto) {
+  const chave = 'carta2312:convite';
+  let voltou = false;
+  try {
+    voltou = localStorage.getItem(chave) === '1';
+    localStorage.setItem(chave, '1');
+  } catch { /* Mesmo sem armazenamento, ela pode começar a viagem. */ }
+
+  const ceu = el('div', { class: 'convite-ceu', 'aria-hidden': 'true' });
+  // Poucos pontos de luz, distribuídos fora do miolo onde ela vai ler.
+  for (let i = 1; i <= 38; i++) {
+    const x = (i * 61.8034) % 100;
+    let y = (i * 37.171) % 100;
+    if (x > 9 && x < 91 && y > 21 && y < 79) y = i % 2 ? y / 4 : 100 - y / 4;
+    ceu.append(el('i', { style: { left: x + '%', top: y + '%', animationDelay: -i * .43 + 's' } }));
+  }
+  const lua = svg(`<svg class="convite-lua" viewBox="0 0 140 80" aria-hidden="true">
+    <defs><linearGradient id="lua-ouro" x2=".4" y2="1">
+      <stop stop-color="#fff8de"/><stop offset="1" stop-color="#e7a858"/>
+    </linearGradient></defs>
+    <path fill="url(#lua-ouro)" d="M68 9A29 29 0 1 0 97 49A27 27 0 0 1 68 9Z"/>
+    <path class="convite-estrela" d="M83 15Q84 28 94 29Q84 30 83 43Q82 30 72 29Q82 28 83 15"/>
+    <path d="M106 6l1 5 4 1-4 1-1 5-1-5-4-1 4-1zM28 44l1 5 4 1-4 1-1 5-1-5-4-1 4-1z"/>
+  </svg>`);
+  const titulo = el('h1', { id: 'convite-titulo', tabindex: '-1' }, texto.saudacao);
+  const viagem = el('p', 'convite-viagem', texto.viagem);
+  const pergunta = el('p', 'convite-pergunta', texto.pergunta);
+  const fio = svg(`<svg viewBox="0 0 260 38" aria-hidden="true" class="convite-fio">
+    <path pathLength="1" d="M2 20 C45 8 86 38 130 27 C119 18 115 8 123 7 Q128 6 130 13 Q135 3 140 8 C146 14 138 21 130 27 C160 34 211 8 258 18"/>
+  </svg>`);
+  const iniciar = el('button', { type: 'button', class: 'convite-iniciar', dataset: { acao: 'comecar' } }, 'Começar');
+  const menu = el('button', { type: 'button', class: 'convite-menu' }, 'Ir para o menu');
+  const acoes = el('div', 'convite-acoes', [iniciar, voltou && menu]);
+  const mensagem = el('div', 'convite-mensagem', [lua, titulo, fio, viagem, pergunta, acoes]);
+  const tela = el('section', { class: 'convite', 'aria-labelledby': titulo.id }, [ceu, mensagem]);
+  document.getElementById('entrada').append(tela);
+  ctx.diretor.etapa('convite');
+  titulo.focus({ preventScroll: true });
+
+  if (voltou) {
+    const voltar = el('button', { type: 'button', class: 'convite-menu' }, 'Voltar');
+    const cabecalho = el('h2', { id: 'convite-capitulos', tabindex: '-1' }, 'Nossa viagem');
+    const capitulos = el('nav', { class: 'convite-partes', 'aria-label': 'Capítulos', hidden: true }, cabecalho);
+    const link = (cena, nome) => el('a', { href: enderecoDaCena(cena) }, nome);
+    for (const [cena, nome] of Object.entries(ctx.conteudo.menu?.partes || {})) {
+      if (nome && ctx.diretor.disponivel(cena, ctx.conteudo)) capitulos.append(link(cena, nome));
+    }
+    capitulos.append(link('menu', 'Ver os livros'), voltar);
+    tela.append(capitulos);
+    function alternar(aberto) {
+      mensagem.classList.add('revista');
+      mensagem.hidden = aberto;
+      ceu.hidden = aberto;
+      tela.setAttribute('aria-labelledby', aberto ? cabecalho.id : titulo.id);
+      capitulos.hidden = !aberto;
+      tela.scrollTop = 0;
+      (aberto ? cabecalho : menu).focus({ preventScroll: true });
+    }
+    menu.onclick = () => alternar(true);
+    voltar.onclick = () => alternar(false);
+    tela.onkeydown = e => {
+      if (e.key === 'Escape' && !capitulos.hidden) alternar(false);
+    };
+  }
+
+  await new Promise(resolve => { iniciar.onclick = resolve; });
+  tela.inert = true;
+  if (!ctx.amb.reduzido) {
+    const luz = el('div', { class: 'convite-luz', 'aria-hidden': 'true' });
+    const r = iniciar.getBoundingClientRect();
+    const t = tela.getBoundingClientRect();
+    luz.style.left = r.left - t.left + r.width / 2 + 'px';
+    luz.style.top = r.top - t.top + tela.scrollTop + r.height / 2 + 'px';
+    tela.append(luz);
+    const tl = ctx.gsap.timeline();
+    tl.fromTo(luz, { scale: .06, opacity: 0 }, { scale: 1, opacity: .86, duration: .55, ease: 'power2.out' })
+      .to(mensagem, { opacity: 0, y: -14, duration: .42, ease: 'power1.in' }, .06)
+      .to(ceu, { scale: 1.22, opacity: 0, duration: .7 }, 0)
+      .to(luz, { scale: 2.4, opacity: 0, duration: .56, ease: 'sine.inOut' }, .42)
+      .to(tela, { opacity: 0, duration: .48, ease: 'sine.inOut' }, .5);
+    await comoPromise(tl);
+  }
+  tela.remove();
 }
 
 /** Abre a noite sobre o mundo, tira #entrada e marca html.sem-entrada. Nunca rejeita. */

@@ -501,14 +501,11 @@ function acabamentoNoite(g, w, h) {
   ceu.addColorStop(1, 'rgba(6,9,20,0)');
   g.fillStyle = ceu;
   g.fillRect(0, 0, w, 0.35 * h);
-  const m = 0.022 * w;
-  g.lineWidth = Math.max(1, 0.0035 * w);
-  g.strokeStyle = 'rgba(233,194,122,0.78)';
-  retArred(g, m, m, w - 2 * m, h - 2 * m, 0.014 * w);
-  g.stroke();
-  g.lineWidth = Math.max(1, 0.0015 * w);
-  g.strokeStyle = 'rgba(246,220,166,0.42)';
-  retArred(g, 1.6 * m, 1.6 * m, w - 3.2 * m, h - 3.2 * m, 0.01 * w);
+  // Um único filete fosco impresso no papel acompanha a perspectiva da arte.
+  const m = 0.023 * w;
+  g.lineWidth = Math.max(1, 0.0028 * w);
+  g.strokeStyle = 'rgba(246,220,166,0.64)';
+  retArred(g, m, m, w - 2 * m, h - 2 * m, 0.009 * w);
   g.stroke();
 }
 
@@ -1815,7 +1812,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
       mola.y += mola.vy * h;
     }
 
-    const fl = pose.flutua * calmo;
+    const fl = pose.flutua * calmo * mundo.passoBase.peso;
     const k = entrada.k;
     interno.position.set(
       pose.x,
@@ -1964,7 +1961,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
     const tl = gsap.timeline({ delay: atraso });
     // A lanterna dentro dela se acende enquanto ela sai da névoa.
     tl.to(entrada, { z: 0, duration: duracao, ease: curvas.branco.entrar }, 0)
-      .to(entrada, { k: 0, duration: duracao * 1.15, ease: 'power3.out' }, 0)
+      .to(entrada, { k: 0, duration: duracao, ease: 'power3.out' }, 0)
       .fromTo(luz, { dentro: 0.3 }, { dentro: 1, duration: 0.9, ease: curvas.yourname.florescer }, duracao * 0.4);
     const chegou = new Promise((resolve) => {
       tl.call(resolve, null, duracao);
@@ -2617,7 +2614,7 @@ function criarEnvelopeLeve(mundo, opcoes = {}) {
     mola.vy += ((alvoY - mola.y) * 30 - mola.vy * 6) * h;
     mola.x += mola.vx * h;
     mola.y += mola.vy * h;
-    const fl = pose.flutua * calmo;
+    const fl = pose.flutua * calmo * mundo.passoBase.peso;
     const ty = Math.sin(t * 0.9) * 5 * fl + pose.y + pose.aperto * 2;
     const ry = mola.y + Math.sin(t * 0.37) * 4 * fl;
     const rz = Math.sin(t * 0.6 + 1.3) * 1.1 * fl;

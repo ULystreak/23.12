@@ -248,6 +248,10 @@ export function criarDiretor() {
       return () => ouvintes.delete(fn);
     },
 
+    disponivel(nome, conteudo) {
+      return ORDEM.includes(nome) && !PULAR[nome]?.(conteudo);
+    },
+
     cenaInicial() {
       const params = new URLSearchParams(location.search);
       let nome = params.get('cena') || '';
@@ -312,7 +316,7 @@ export function criarDiretor() {
 
       for (let i = comeco; i < ORDEM.length; i++) {
         const nome = ORDEM[i];
-        if (PULAR[nome] && PULAR[nome](conteudo)) continue;
+        if (!diretor.disponivel(nome, conteudo)) continue;
 
         diretor.cena = nome;
         etapaAtual = null;

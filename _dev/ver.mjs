@@ -30,7 +30,7 @@ const USO = 'uso: node _dev/ver.mjs [--cena a,b] [--fluxo] [--vp celular,iphone,
 
 const ORDEM = ['senha', 'musica', 'inicio', 'poppy', 'carta2', 'yourname', 'mao', 'cartas', 'encontro', 'final', 'menu'];
 const ROTEIRO = {
-  senha: ['senha', 'senha-certa'],
+  senha: ['senha', 'senha-certa', 'convite'],
   musica: ['musica', 'entrando'],
   inicio: ['frases', 'caminhada', 'carta-chegando', 'carta-espera', 'carta-abrindo', 'papel'],
   poppy: ['desenrolando', 'lendo', 'enrolando', 'guardando'],
@@ -49,12 +49,12 @@ const ASSENTAR = {
   papel: 900, musica: 2400, desenrolando: 900, lendo: 900, enrolando: 700, olha: 2600,
   'mao-espera': 900, desdobrando: 1300, escrevendo: 3200, fim: 2600, contador: 7000, resposta: 1800,
   escolhendo: 1500, chegando: 900, planos: 2600, maos: 2600, carta: 1500, senha: 900,
-  'senha-certa': 500, entrando: 900, guardando: 900, correndo: 2600, pousando: 900,
+  'senha-certa': 500, convite: 3600, entrando: 900, guardando: 900, correndo: 2600, pousando: 900,
   seguindo: 500, menu: 5000,
 };
 const ASSENTAR_PADRAO = 600;
 // Etapas em que a carta fica parada esperando: aqui o tempo de assentar é real (não acelera).
-const PARADAS = new Set(['senha', 'carta-espera', 'musica', 'lendo', 'mao-espera', 'fim', 'escolhendo', 'resposta', 'menu']);
+const PARADAS = new Set(['senha', 'convite', 'carta-espera', 'musica', 'lendo', 'mao-espera', 'fim', 'escolhendo', 'resposta', 'menu']);
 
 const T_CARTAS = 30000;
 const T_AGIR = 20000;
@@ -301,6 +301,9 @@ async function agir(s, cena, etapa, extra) {
     case 'carta-espera':
       if (extra.op.fluxo && cena === 'carta2') await reabrirDaBolsa(s, 'carta-poppy', 1, extra);
       await tocarNaCarta(s);
+      return;
+    case 'convite':
+      await s.acionar('[data-acao="comecar"]', 10000);
       return;
     case 'musica':
       await s.acionar('[data-acao="faixa"]', T_AGIR);

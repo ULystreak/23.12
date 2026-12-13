@@ -466,7 +466,10 @@ export async function abrir({ cena, vp = 'celular', motor = 'chromium', params =
     },
 
     async passarEntrada(timeout = 30000) {
-      if ((await sessao.estado()).cena === 'senha') await sessao.digitarSenha();
+      if ((await sessao.estado()).cena === 'senha') {
+        if ((await sessao.estado()).etapa === 'senha') await sessao.digitarSenha();
+        await sessao.acionar('[data-acao="comecar"]', timeout);
+      }
       await sessao.esperarEtapa('musica:musica', timeout);
       const faixa = page.locator('[data-acao="faixa"]').filter({ visible: true }).first();
       const temFaixa = await faixa.waitFor({ state: 'visible', timeout: ESPERA_FAIXA }).then(() => true, () => false);

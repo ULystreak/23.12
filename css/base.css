@@ -390,6 +390,23 @@ html.relendo #palco {
   pointer-events: none;
 }
 
+/* O foco do teclado acende um traço sob o lacre, sem emoldurar a área de toque. */
+.alvo-carta:focus-visible { outline: none; }
+.alvo-carta:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 38%;
+  width: 24%;
+  height: 3px;
+  background: var(--ouro-claro);
+  box-shadow: 0 0 6px var(--noite-funda), var(--brilho-ouro);
+  border-radius: 3px;
+}
+@media (forced-colors: active) {
+  .alvo-carta:focus-visible::after { background: Highlight; }
+}
+
 /* ---- Movimento reduzido: a versão calma continua viva --------------------------- */
 html.reduzido { scroll-behavior: auto; }
 html.reduzido .botao, html.reduzido .botao::after { transition-duration: 0.01ms; }

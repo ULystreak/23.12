@@ -762,6 +762,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
 
   const ponteiro = criarPonteiro(amb);
   const ouvintes = new Set();
+  const passoBase = { peso: 1 };
   let deriva = 0;
   let zAnterior = 0;
   let ultimo = performance.now();
@@ -778,7 +779,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
     if (!reduzido && dt > 0) {
       // Passo de base: a caminhada acelera por cima dele, somada em quadratura.
       const caminhada = Math.min(4, Math.abs(rig.position.z - zAnterior) / dt);
-      deriva += (Math.hypot(PASSO_BASE, caminhada) - caminhada) * dt;
+      deriva += (Math.hypot(PASSO_BASE * passoBase.peso, caminhada) - caminhada) * dt;
     }
     zAnterior = rig.position.z;
     moverLumes(dt, tempo);
@@ -874,6 +875,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
     rig,
     tamanho,
     ponteiro,
+    passoBase,
     get ligado() { return ligado; },
     get deriva() { return deriva; },
     aoQuadro(fn) {

@@ -44,7 +44,7 @@ const arred = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 function roteiroDe(c) {
   const r = [];
   const com = (cena, etapas) => r.push(...etapas.map((e) => `${cena}:${e}`));
-  if (typeof c.senha?.codigo === 'string' && c.senha.codigo.trim()) com('senha', ['senha', 'senha-certa']);
+  if (typeof c.senha?.codigo === 'string' && c.senha.codigo.trim()) com('senha', ['senha', 'senha-certa', 'convite']);
   com('musica', ['musica', 'entrando']);
   com('inicio', ['frases', 'caminhada', 'carta-chegando', 'carta-espera', 'carta-abrindo', 'papel']);
   com('poppy', ['desenrolando', 'lendo', 'enrolando', 'guardando']);
@@ -244,6 +244,9 @@ async function agir(s, etapa, { curto = 6000 } = {}) {
       return;
     case 'carta-espera':
       await tentar(() => s.tocarCentro());
+      return;
+    case 'convite':
+      await s.acionar('[data-acao="comecar"]', 10000);
       return;
     case 'musica':
       await tentar(() => s.acionar('[data-acao="faixa"]', curto));
@@ -628,6 +631,7 @@ const casos = {
         ok(foco1 === 'senha', `teclado: o campo da senha já nasce com o foco (${foco1 || 'nada'})`);
         await page.keyboard.type(SENHA, { delay: 40 });
       }
+      if (HA_SENHA) await s.acionar('[data-acao="comecar"]', 20000);
       await s.esperarEtapa('musica:musica', 30000);
       await pausa(800);
       const foco2 = await tabAte('faixa');
@@ -666,6 +670,7 @@ const casos = {
         ok(a1.contextos === 1 && a1.contexto === 'running' && a1.plays === 0,
           `audio: depois da senha, ${a1.contextos} contexto(s) em ${a1.contexto}, ${a1.plays} play(s)`);
       }
+      if (HA_SENHA) await s.acionar('[data-acao="comecar"]', 20000);
       await s.esperarEtapa('musica:musica', 30000);
       await s.acionar('[data-acao="faixa"]');
       await s.acionar('[data-acao="continuar"]');

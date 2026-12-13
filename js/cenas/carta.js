@@ -14,7 +14,7 @@
    ========================================================================== */
 
 import { clamp, el, espera, lerp, pxParaNdc, vibrar } from '../nucleo/util.js';
-import { curvas } from '../nucleo/movimento.js';
+import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { criarEnvelope } from '../mundo/envelope.js';
 
 const ALTURA_OLHOS = 1.5; // m; igual a mundo.js
@@ -146,6 +146,11 @@ export async function cenaCarta(ctx, opcoes = {}) {
     };
   });
 
+  // Desacelera junto dos últimos centímetros do envelope, sem pausar o mundo.
+  const assentar = () => comoPromise(gsap.to(mundo.passoBase, {
+    peso: 0, duration: .8, ease: 'power2.out', overwrite: true,
+  }));
+  let chegada;
   if (metros > 0) {
     diretor.etapa(anunciarCaminhada ? 'caminhada' : 'carta-chegando');
     const frases = document.getElementById('frases');
@@ -154,30 +159,35 @@ export async function cenaCarta(ctx, opcoes = {}) {
     const inicio = duracao * (anunciarCaminhada ? (vazio ? 0.28 : 0.5) : 0.25);
     const andar = mundo.caminhar({ distancia: metros, duracao });
     // A reaproveitada já está à vista: chegar de novo a faria pular para longe.
-    if (!reaproveitada) env.chegar?.({ duracao: duracao - inicio + 0.8, distancia: LONGE, atraso: inicio });
+    if (!reaproveitada) chegada = env.chegar?.({ duracao: duracao - inicio + 0.8, distancia: LONGE, atraso: inicio });
     if (anunciarCaminhada) {
       espera(inicio * 1000).then(() => {
         if (diretor.etapa() === 'caminhada') diretor.etapa('carta-chegando');
       });
     }
     await Promise.all([andar, pronta]);
-    await espera(500);
+    await Promise.all([assentar(), chegada]);
   } else {
     diretor.etapa('carta-chegando');
     await pronta;
     if (reaproveitada) {
-      await espera(1200);
+      await espera(800);
+      await assentar();
     } else {
-      const chegada = env.chegar?.({ duracao: 2.6, distancia: 3.6 });
-      await (typeof chegada?.then === 'function' ? chegada : espera(2600));
+      chegada = env.chegar?.({ duracao: 2.6, distancia: 3.6 });
+      await Promise.all([chegada, assentar()]);
     }
   }
 
-  diretor.etapa('carta-espera');
-  await esperarToque(ctx, env, baixar, chacoalhar);
-
-  diretor.etapa('carta-abrindo');
-  const { papel } = await env.abrir();
+  let papel;
+  try {
+    diretor.etapa('carta-espera');
+    await esperarToque(ctx, env, baixar, chacoalhar);
+    diretor.etapa('carta-abrindo');
+    ({ papel } = await env.abrir());
+  } finally {
+    gsap.to(mundo.passoBase, { peso: 1, duration: .8, ease: 'power2.inOut', overwrite: true });
+  }
   mundo.petalas?.protegerRetangulo?.(null);
 
   // Quem segura a carta (final.js) chama parar() quando acabar.

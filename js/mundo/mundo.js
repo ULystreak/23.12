@@ -244,6 +244,7 @@ export async function criarMundo(opcoes) {
   const aoNivel = new Set();
   const tamanho = { largura: 1, altura: 1, dpr: 1 };
   const ponteiro = criarPonteiro(amb);
+  const passoBase = { peso: 1 };
   const ponto = new THREE.Vector3();
   // ?nivel= trava a qualidade: o medidor nem começa.
   const medidor = { parado: !!amb.forcado, inicio: 0, soma: 0, n: 0, carenciaAte: 0, amostras: [], limite: QUADRO_LENTO_MS };
@@ -310,7 +311,7 @@ export async function criarMundo(opcoes) {
     const z = rig.position.z;
     const caminhada = dt > 0 ? Math.min(4, Math.abs(z - zAnterior) / dt) : 0;
     zAnterior = z;
-    const passo = amb.reduzido ? PASSO_BASE_CALMO : PASSO_BASE;
+    const passo = (amb.reduzido ? PASSO_BASE_CALMO : PASSO_BASE) * passoBase.peso;
     const base = Math.hypot(passo, caminhada) - caminhada;
     deriva += base * dt;
     const velocidade = caminhada + base;
@@ -319,7 +320,7 @@ export async function criarMundo(opcoes) {
     amplitude = amortecer(amplitude, alvo, alvo > amplitude ? 3.4 : 2.2, dt);
     fase += dt * lerp(CADENCIA_LENTA, CADENCIA_RAPIDA, clamp(velocidade / 1.8)) * clamp(4 * amplitude);
     const c = fase * Math.PI * 2;
-    const a = amplitude;
+    const a = amplitude * passoBase.peso;
     const forca = amb.reduzido ? 0.35 : 1;
 
     camera.position.set(
@@ -618,6 +619,7 @@ export async function criarMundo(opcoes) {
     gpu: nomeDaGpu(renderer),
     tamanho,
     ponteiro,
+    passoBase,
     get ligado() { return ligado; },
     get deriva() { return deriva; },
     aoQuadro(fn) {
