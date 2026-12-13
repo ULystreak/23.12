@@ -369,10 +369,11 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
   src: url('../assets/fonts/Sacramento.ttf') format('truetype');
   font-display: swap;
 }
-.livro-yourname {
+.livro-projecao { position: absolute; inset: 0; pointer-events: none; }
+.livro .livro-yourname {
   position: absolute;
-  bottom: 117%;
-  left: 50%;
+  inset: auto auto 117% 50%;
+  pointer-events: none;
   transform: translateX(-50%);
   width: max-content;
   color: white;

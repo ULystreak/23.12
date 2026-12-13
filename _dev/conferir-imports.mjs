@@ -108,7 +108,8 @@ for (const [chave, nomes] of usos) {
 // Os CSS que o index.html pede existem?
 const html = readFileSync(join(RAIZ, 'index.html'), 'utf8');
 for (const m of html.matchAll(/(?:href|src)="((?:css|js|lib|assets)\/[^"]+)"/g)) {
-  if (!existsSync(join(RAIZ, m[1]))) problemas.push(`index.html: ${m[1]} não existe`);
+  const [arquivo] = m[1].split(/[?#]/);
+  if (!existsSync(join(RAIZ, arquivo))) problemas.push(`index.html: ${m[1]} não existe`);
 }
 
 if (problemas.length) {

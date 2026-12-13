@@ -130,7 +130,7 @@ function montarLivros(secao, livros, calmo, mundo) {
     }, volume);
     if (livro.tema === 'yourname') {
       const fio = svg('<svg viewBox="0 0 150 22" aria-hidden="true"><path d="M1 13C30 0 48 22 75 11S95 1 89 8S65 20 71 9S83 25 149 5"/><path d="M1 15C30 2 48 24 75 13S95 3 89 10S65 22 71 11S83 27 149 7"/></svg>');
-      botao.append(el('span', 'livro-yourname', [titulo, fio]));
+      volume.append(el('span', 'livro-yourname', [titulo, fio]));
     } else if (livro.tema === 'charlotte') {
       const orbita = svg('<svg viewBox="0 0 50 46" aria-hidden="true"><path d="M2 15Q48 -14 44 9Q42 21 26 34" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M26 21L27 32L36 25L28 34L39 35L28 36L34 44L27 38L26 46L25 37L16 43L23 36L13 35L24 34L17 26L25 32Z"/></svg>');
       botao.append(el('span', 'livro-charlotte', [titulo, orbita]));
