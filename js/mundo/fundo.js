@@ -118,7 +118,8 @@ export function criarFundo({ amb, antesDe } = {}) {
   // CSS (cada um com o pedaço que se solta), que só correm com o breu na tela.
   const camadaBreu = camada('fundo-hora fundo-hora-breu');
   const meteoro = (classe) => el('i', `fundo-meteoro ${classe}`, [el('b'), el('b')]);
-  const camadaMeteoros = el('div', { class: 'fundo-hora fundo-meteoros', style: { opacity: '0' } }, [meteoro('fundo-meteoro-a'), meteoro('fundo-meteoro-b')]);
+  const camadaMeteoros = el('div', { class: 'fundo-hora fundo-meteoros', style: { opacity: '0' } },
+    ['a', 'b', 'c', 'd'].map(id => meteoro('fundo-meteoro-' + id)));
   let comBreu = false;
 
   const raiz = el('div', { id: 'mundo-fundo', 'aria-hidden': 'true' }, [

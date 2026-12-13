@@ -223,6 +223,32 @@ html.reduzido .fundo-meteoro-a { --lado: 0; --ciclo: 34s; --espera: -30s; }
 html.reduzido .fundo-meteoro-b,
 html.reduzido .fundo-meteoro > b + b { display: none; }
 
+/* No menu, alterna os lados e as alturas. As duas cabeças seguem juntas
+   até o ponto de separação, inclusive na versão de movimento reduzido. */
+.fundo-meteoro-c, .fundo-meteoro-d { display: none; }
+html[data-cena="menu"] .fundo-meteoro > b {
+  animation-name: menu-cometa;
+  --lado: -1;
+}
+html[data-cena="menu"] .fundo-meteoro > b + b { display: block; --lado: 1; }
+html[data-cena="menu"] .fundo-meteoro-a { top: 7%; --queda: 15deg; --ciclo: 7.8s; --espera: -2s; }
+html[data-cena="menu"] .fundo-meteoro-b { top: 54%; --queda: 164deg; --ciclo: 7.8s; --espera: 0s; }
+html[data-cena="menu"]:not(.reduzido) .fundo-meteoro-c {
+  display: block; left: 106%; top: 6%; --queda: 161deg; --ciclo: 7.8s; --espera: -5.85s;
+}
+html[data-cena="menu"]:not(.reduzido) .fundo-meteoro-d {
+  display: block; left: -6%; top: 53%; --queda: 16deg; --ciclo: 7.8s; --espera: -3.9s;
+}
+html.reduzido[data-cena="menu"] .fundo-meteoro-a { --ciclo: 19s; --espera: -1s; }
+@keyframes menu-cometa {
+  0% { transform: translateX(0); opacity: 0; }
+  5% { opacity: .88; }
+  16% { transform: translateX(44vmin); opacity: 1; }
+  19% { transform: translate(52vmin, calc(1.5vmin * var(--lado))) rotate(calc(12deg * var(--lado))); }
+  33% { opacity: .9; }
+  42%, 100% { transform: translate(115vmin, calc(19vmin * var(--lado))) rotate(calc(17deg * var(--lado))); opacity: 0; }
+}
+
 /* ---- O mundo leve (sem WebGL) ---------------------------------------------------------- */
 #mundo-leve { contain: strict; }
 .leve-mundo,

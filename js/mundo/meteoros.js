@@ -10,10 +10,10 @@
    fecham o túnel, e um meteoro de verdade no céu ficaria escondido. São três
    faixas por meteoro com um shader compartilhado, nenhuma passada de tela.
 
-   Um lançamento a cada 2 a 4,5 s (mais espaçados no céu final), de 1 a
+   Um lançamento a cada 2 a 4,5 s (1,3 a 2,1 s no yin-yang), de 1 a
    3 meteoros, com até 6, 4 ou 2 no céu ao mesmo tempo conforme o nível (alto,
    médio, baixo), sorteados por semente: a mesma chuva em toda abertura.
-   No movimento reduzido: um só, raro e lento, que não se parte.
+   No movimento reduzido: um por vez, lento, sem clarão. Só se parte no yin-yang.
 
    criarMeteoros(mundo, amb) → { grupo, aplicarHora(e), atualizar(dt), chuva() }
    ========================================================================== */
@@ -111,7 +111,7 @@ export function criarMeteoros(mundo, amb) {
   let forca = 0; // o breu da hora: 0 antes da mão, 1 com o céu preto
   let falta = 1.2; // s até o próximo lançamento
   let passagem = 0;
-  let ritmo = 1; // multiplica a espera entre lançamentos
+  let noMenu = false;
 
   function apagar(m) {
     m.vivo = false;
@@ -125,16 +125,16 @@ export function criarMeteoros(mundo, amb) {
     const calmo = amb?.reduzido;
     const lado = sorte() < 0.5 ? -1 : 1;
     const queda = 0.45 + 0.3 * sorte(); // rad abaixo da horizontal
-    const quantos = calmo || ritmo > 1 ? 1 : 1 + (sorte() < 0.6) + (sorte() < 0.3);
+    const quantos = calmo || noMenu ? 1 : 1 + (sorte() < 0.6) + (sorte() < 0.3);
     const livres = meteoros.slice(0, calmo ? 1 : MAXIMO[amb?.nivel] || MAXIMO.baixo).filter((m) => !m.vivo);
     let atraso = 0;
     for (const m of livres.slice(0, quantos)) {
       // Em retrato a lua ocupa o centro. Alterna o arco acima dos livros
       // com a faixa livre abaixo da citação, mantendo a queda diagonal.
-      const retrato = ritmo > 1 && meiaL < meiaA;
-      const baixo = retrato && passagem++ % 2 === 0;
+      const retrato = noMenu && meiaL < meiaA;
+      const baixo = noMenu && passagem++ % 2 === 1;
       const variacao = sorte();
-      const q = retrato ? Math.atan((baixo ? .235 : .138) * meiaA / meiaL)
+      const q = retrato ? Math.atan((baixo ? .15 : .138) * meiaA / meiaL)
         : queda + .12 * (variacao - .5);
       // O caminho cabe na faixa do céu: do alto da tela até pouco acima do meio.
       const caminho = retrato ? 2.18 * meiaL / Math.cos(q) : Math.min(2.6 * meiaL, (0.85 * meiaA) / Math.sin(q));
@@ -147,16 +147,21 @@ export function criarMeteoros(mundo, amb) {
       m.x0 = meioX - 0.5 * caminho * Math.cos(m.angulo);
       m.y0 = meiaA * (0.98 - 0.1 * sorte());
       m.cauda = Math.min(meiaA, 1.55 * meiaL) * (.79 + .22 * sorte());
-      m.abre = calmo ? 0 : (0.29 + 0.09 * sorte()) * (sorte() < 0.5 ? -1 : 1); // rad que o pedaço rosa se afasta da rota
+      m.abre = calmo && !noMenu ? 0 : (0.29 + 0.09 * sorte()) * (sorte() < 0.5 ? -1 : 1); // rad que o pedaço rosa se afasta da rota
       if (retrato) {
         m.x0 = -lado * 1.09 * meiaL;
-        m.y0 = meiaA * ((baixo ? -.34 : .86) + .045 * (variacao - .5));
-        m.abre *= baixo ? .9 : .55;
+        m.y0 = meiaA * ((baixo ? -.074 : .86) + .045 * (variacao - .5));
+        m.abre *= baixo ? .78 : .64;
         m.cauda *= .89;
+      } else if (baixo) {
+        // Na horizontal, cruza o intervalo entre as duas fileiras de livros.
+        m.y0 = meiaA * (.22 + .08 * variacao);
+        m.abre *= .82;
       }
       atraso += 0.3 + 0.5 * sorte();
     }
-    falta = calmo ? 14 + 10 * sorte() : (2 + 2.5 * sorte()) * ritmo;
+    if (noMenu) falta = calmo ? 9.2 + 3 * sorte() : 1.3 + .8 * sorte();
+    else falta = calmo ? 14 + 10 * sorte() : 2 + 2.5 * sorte();
   }
 
   function mover(m, dt) {
@@ -169,7 +174,7 @@ export function criarMeteoros(mundo, amb) {
     }
     const s = p * (.86 + .14*p) * m.caminho;
     const corte = m.abre ? Math.max(0, s - QUEBRA * (.86 + .14*QUEBRA) * m.caminho) : 0; // quanto andou depois da quebra
-    const lampejo = m.abre ? Math.exp(-(((p - QUEBRA) / 0.04) ** 2)) : 0; // o clarão da quebra
+    const lampejo = m.abre && !amb?.reduzido ? Math.exp(-(((p - QUEBRA) / 0.04) ** 2)) : 0; // o clarão da quebra
     const luz = forca * faixa(0, 0.1, p) * (1 + 0.8 * lampejo);
     // `passo`: quanto do caminho depois da quebra o pedaço anda (os soltos ficam para trás).
     const c = Math.cos(m.angulo), sen = Math.sin(m.angulo);
@@ -199,7 +204,7 @@ export function criarMeteoros(mundo, amb) {
       return;
     }
     // A antiga cabeça fica no vértice enquanto o rastro se dissipa.
-    const resto = 1 - faixa(QUEBRA, QUEBRA + 0.19, p);
+    const resto = 1 - faixa(QUEBRA, QUEBRA + (noMenu ? .055 : .19), p);
     if (resto > 0) por(m.inteiro, 0, 1, resto, 0, false);
     else m.inteiro.visible = false;
     const nasce = faixa(QUEBRA, QUEBRA + 0.025, p);
@@ -213,8 +218,8 @@ export function criarMeteoros(mundo, amb) {
       forca = clamp(Number(e?.breu) || 0);
     },
     chuva() {
-      ritmo = 1.65;
-      falta = Math.min(falta, 1.5);
+      noMenu = true;
+      falta = Math.min(falta, .35);
     },
     // No aoQuadro do mundo: depois da câmera, antes do render.
     atualizar(dt) {
