@@ -23,7 +23,7 @@
 
 import { el, espera, svg, clamp, lerp, semente } from '../nucleo/util.js';
 import { curvas, comoPromise, revelarPalavras, ocultarPalavras } from '../nucleo/movimento.js';
-import { cartasDoChao, temEncontro } from '../nucleo/diretor.js?v=livros-3';
+import { cartasDoChao, temEncontro } from '../nucleo/diretor.js?v=cartas-4';
 import { criarEle } from '../mundo/ele.js';
 
 const GRAU = Math.PI / 180;

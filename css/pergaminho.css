@@ -417,15 +417,3 @@ html.reduzido .perg-dica.ativa .ui-icone { animation-name: perg-dica-pulsar; }
   will-change: transform;
   outline: 1px solid transparent;
 }
-
-/* Leitura sobre o cenário de cada capítulo. */
-.papel-cena { position:absolute; inset:0; z-index:4; background:#110e20b8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:5% 4%; font-family:var(--fonte-mao) }
-.papel-cena article { width:min(100%,460px); overflow:auto; overscroll-behavior:contain; border-radius:4px; padding:clamp(17px,5vw,30px); background:#fff4dc; box-shadow:0 14px 32px #0a091971; color:#382132; font-size:clamp(16px,4vw,19px); line-height:1.5; outline:none }
-.papel-cena header { text-align:center; margin-bottom:14px; color:#ae2b40; font:600 18px var(--fonte-brinquedo) }
-.maquina .papel-cena article { outline:2px dashed #c9434977; outline-offset:-8px }
-.papel-cena p+p { margin-top:.8em }
-.papel-cena footer { display:flex; align-items:center; justify-content:center; color:white; gap:8px; font:500 clamp(14px,3.8vw,18px) var(--fonte-brinquedo) }
-.papel-cena button { min-height:46px; padding:0 10px }
-.papel-cena button:last-child { background:#ffe4a3; color:#432331; padding:0 17px; border-radius:30px }
-html:not(.reduzido) .papel-cena article { animation:abrir-papel .58s ease-out }
-@keyframes abrir-papel { from { transform:perspective(800px) translateY(20%) rotateX(48deg) scale(.5); opacity:.25 } }

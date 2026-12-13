@@ -345,30 +345,249 @@ window.CONTEUDO = {
     ],
   },
 
-  // A máquina de pelúcias e o último trem. Cada bloco é um parágrafo da carta.
+  /* --------------------------------------------------------------------------
+     CAPÍTULO 1: O JOGO
+     A folha desenrola e vira uma fita de vídeo antiga, achada numa fábrica de
+     brinquedos. No alto vai o logo do jogo; embaixo dele, o título cai em
+     blocos de brinquedo, uma letra por bloco.
+
+     Os "blocos" são as partes do capítulo, na ordem em que ela vai rolando.
+     Você pode trocar a ordem, apagar ou repetir blocos à vontade. Tipos:
+
+       { tipo: 'texto', texto: '...' }
+           um parágrafo seu, num cartão de vidro escuro.
+
+       { tipo: 'imagem', arquivo: '...', alt: '...', legenda: '...' }
+           uma foto ou captura, mostrada num monitor antigo. "alt" descreve a
+           imagem para quem não enxerga; "legenda" aparece embaixo (pode ficar
+           vazia). Sem arquivo, o bloco inteiro some.
+
+       { tipo: 'cena', cena: 'maos' }
+           uma cena desenhada pelo próprio site. As três que existem:
+             'maos'     duas mãos de brinquedo que se esticam conforme ela rola
+                        e se encontram no meio
+             'fita'     uma fita de vídeo com etiqueta escrita à mão, que entra
+                        no aparelho
+             'esteira'  uma esteira de fábrica onde caem caixas com palavras
+     ------------------------------------------------------------------------ */
   poppy: {
-    titulo: 'Pega pra mim?',
-    subtitulo: 'Poppy Playtime',
+    // O capítulo anda como um filminho: para em cada texto e espera o toque dela.
+    //   avancar: o botão que leva à próxima parada
+    //   voltar:  o botão pequeno que volta uma parada
+    passos: { avancar: 'Avançar', voltar: 'Voltar' },
+
+    // O logo do jogo, no alto do capítulo, acima do título: entra como um
+    // adesivo colado na tela, logo que a fita começa a tocar. Imagem com fundo
+    // transparente, em assets/images/. Vazio ('') tira o logo e o capítulo
+    // abre só com o título em blocos.
+    logo: 'assets/images/poppy-logo.webp',
+    // O que o leitor de tela diz no lugar do logo.
+    logoAlt: 'Poppy Playtime',
+
+    // O título: cada letra vira um bloco de brinquedo. Títulos curtos (até
+    // umas 5 palavras) ficam mais bonitos.
+    titulo: 'Onde a gente se conheceu...',
+
+    // A frase digitada logo abaixo do título, com letra de videocassete.
+    subtitulo: 'Ali naquele momento eu já sabia que eu sempre queria estar do seu lado.',
+
+    // Imagem de fundo do capítulo (opcional). Sem ela, o site desenha a
+    // fábrica sozinho.
+    // Quando existir, salve como assets/images/poppy-fundo.webp e escreva aqui:
+    // 'assets/images/poppy-fundo.webp'
+    fundo: '',
+
+    // As palavrinhas que o videocassete escreve no canto da tela.
+    //   tocar:   aparece quando a fita começa                [PLAY]
+    //   avancar: aparece quando ela rola rápido para baixo   [FF]
+    //   voltar:  aparece quando ela rola rápido para cima    [REW]
+    //   parar:   aparece quando ela fecha o capítulo         [STOP]
+    // Qualquer uma pode ficar vazia (''): aí só o desenho aparece.
+    osd: {
+      tocar: 'PLAY',
+      avancar: 'FF',
+      voltar: 'REW',
+      parar: 'STOP',
+    },
+
+    // O contador da fita, no canto de baixo. Começa em zero e vai subindo
+    // conforme ela rola; quando ela chega ao fim do capítulo, mostra exatamente
+    // este valor. Formato: horas:minutos:segundos. [0:23:12 lembra 23/12]
+    // Vazio ('') esconde o contador.
+    contadorFinal: '0:23:12',
+
     blocos: [
-      { tipo: 'texto', texto: 'Gatinha, preciso confessar uma coisa. Se a gente estivesse lá dentro de Poppy, eu ia ser péssimo em te salvar.' },
-      { tipo: 'texto', texto: 'Você ia ouvir um barulho, olhar pro lado e me encontrar escondido atrás de você, segurando a pontinha da sua blusa.' },
-      { tipo: 'texto', texto: 'Mas se desse medo em você também, eu sentava ali no chão contigo. A gente inventava apelidos pros monstros até perder o medo deles.' },
-      { tipo: 'texto', texto: 'E é pra isso que eu te mandei esse coelhinho. Quando eu estiver longe, aperta ele bem forte. Do lado de cá, sou eu te apertando de volta.' },
+      {
+        tipo: 'texto',
+        texto: 'Lembro dos nossos primeiros momentos... ali eu percebi que estaria pra sempre com você... e não seria apenas só mais uma na minha vida, e sim alguém que estaria comigo em todos os momentos.',
+      },
+      {
+        tipo: 'cena',
+        cena: 'maos',
+      },
+      {
+        tipo: 'texto',
+        texto: '[Você falava rápido, ria no meio do susto e fingia que não estava com medo. Eu fingia que estava prestando atenção no mapa. Não estava.]',
+      },
+      {
+        tipo: 'imagem',
+        // Quando existir: 'assets/images/poppy-1.webp'
+        arquivo: '',
+        alt: '[Captura de tela de uma das nossas primeiras partidas]',
+        legenda: '[A primeira vez que a gente jogou junto.]',
+      },
+      {
+        tipo: 'cena',
+        cena: 'fita',
+        // O que vai escrito à mão na etiqueta da fita.
+        etiqueta: 'A PRIMEIRA VEZ QUE A GENTE SE FALOU',
+        // A data ou o texto pequeno embaixo, na mesma etiqueta.
+        data: '09/08/2026',
+      },
+      {
+        tipo: 'texto',
+        texto: 'Aí um dia virou dois, que viraram uma noite inteira, e quando eu vi eu estava entrando no server só para ver se você estava lá...',
+      },
+      {
+        tipo: 'cena',
+        cena: 'esteira',
+        // As palavras que caem na esteira, uma por caixa. Palavras curtas
+        // cabem melhor. Entre uma caixa e outra o site põe bolas e peças.
+        itens: ['sua risada', 'seus sustos', 'todas as noites que passamos juntos', 'mais um jogo para passar tempo com você', 'simplesmente você'],
+      },
+      {
+        tipo: 'texto',
+        texto: 'Eu nunca fui de acreditar que alguma coisa importante pudesse começar de forma tão aleatória, mas eu adorei... essas coisas fazem com que a nossa relação seja incrível... tudo é tão imprevisível, e eu acho isso lindo.',
+      },
+      {
+        tipo: 'imagem',
+        // Quando existir: 'assets/images/poppy-2.webp'
+        arquivo: '',
+        alt: '[Outra captura de tela do jogo]',
+        legenda: '[Essa aqui eu guardei sem você saber.]',
+      },
+      {
+        tipo: 'texto',
+        texto: 'Mas, se alguém perguntar, a resposta é essa: a gente se conheceu fugindo de um brinquedo. E eu faria tudo de novo, na mesma ordem.',
+      },
     ],
+
+    // Texto do botão do fim do capítulo: ela guarda esta carta no bolso (e a
+    // carta passa a morar na bolsa, no canto de baixo). É o botão de parar do
+    // videocassete. Se ficar vazio (''), o botão continua lá, só com o desenho.
     fechar: 'Guardar no bolso',
   },
 
+  /* --------------------------------------------------------------------------
+     CAPÍTULO 2: O FILME
+     A folha desenrola e vira um céu que vai do dia à noite conforme ela rola.
+
+     Tipos de bloco deste capítulo:
+
+       { tipo: 'texto', texto: '...' }
+           um parágrafo seu.
+
+       { tipo: 'cordao' }
+           o cordão trançado vermelho dá um nó ali (não tem texto). Se quiser
+           uma imagem no lugar do nó: { tipo: 'cordao', arquivo: '...' }.
+
+       { tipo: 'imagem-cheia', arquivo: '...', alt: '...' }
+           uma imagem de ponta a ponta da folha.
+
+       { tipo: 'imagem', arquivo: '...', alt: '...', legenda: '...' }
+           uma imagem menor, com legenda opcional.
+
+       { tipo: 'par', dele: '...', dela: '...', legendaDele: '...', legendaDela: '...' }
+           duas imagens lado a lado, ligadas por um fio: a visão dele e a dela.
+     ------------------------------------------------------------------------ */
   yourname: {
-    titulo: 'A última estação',
-    subtitulo: 'your name.',
+    // O capítulo anda como um filminho: para em cada texto e espera o toque dela.
+    //   avancar: o botão que leva à próxima parada
+    //   voltar:  o botão pequeno que volta uma parada
+    passos: { avancar: 'Avançar', voltar: 'Voltar' },
+
+    titulo: 'Your Name...',
+    subtitulo: 'Nosso filme',
+
+    // A imagem que abre o capítulo.
+    // ATENÇÃO: a capa, o encontro e o par de agora são quadros do filme (com os
+    // personagens; o encontro traz até o logotipo e a assinatura de outro artista).
+    // A regra da carta é não copiar quadros, personagens nem logotipos do filme.
+    // Troque por fotos de vocês ou céus e lugares parecidos; a capa pode ficar ''
+    // (o capítulo abre só com o título e o céu). Prefira .webp ou .jpg: a capa em
+    // .png pesava 302 kB; em .webp (qualidade 95) a mesma imagem tem 43 kB.
+    // Tamanho das imagens do capítulo (capa, imagem-cheia, par): pelo menos
+    // 1300 px de largura, porque o iPhone mostra em 3x (as de agora têm 533 e 860).
+    capa:'assets/images/yourname-capa.webp',
+
+    // Imagem de fundo do céu (opcional).
+    // Quando existir: 'assets/images/yourname-fundo.webp'
+    fundo: '',
+
+    // Vídeo curto do céu, sem som (opcional).
+    // Quando existir: 'assets/images/yourname-ceu.mp4'
+    video: '',
+
     blocos: [
-      { tipo: 'texto', texto: 'Larissa, hoje eu imaginei que, por um dia, a gente trocava de corpo.' },
-      { tipo: 'texto', texto: 'Eu ia perder um tempão na frente do espelho tentando descobrir como é que você faz aquela carinha que acaba comigo.' },
-      { tipo: 'texto', texto: 'E antes de dormir, com medo de esquecer tudo de manhã, eu ia pegar uma caneta e escrever uma coisa na palma da sua mão.' },
-      { tipo: 'texto', texto: 'Assim, quando você acordasse de volta no seu corpo e abrisse a mão pra desligar o despertador, a primeira coisa que ia ler seria…' },
+      {
+        tipo: 'texto',
+        texto: 'Your Name... esse filme vai ser sempre uma lembrança nossa... mesmo sem saber, a gente tem tanto em comum com ele.',
+      },
+      {
+        tipo: 'texto',
+        texto: 'Eu normalmente não acredito nessas coisas, mas com você é real... existe um fio no nosso dedo, e eu sempre vou lembrar de você... meu 0,1%.',
+      },
+      {
+        tipo: 'cordao',
+      },
+      {
+        tipo: 'imagem-cheia',
+        arquivo: 'assets/images/yourname-encontro.webp',
+        alt: '[Duas pessoas se encontrando no alto de uma montanha, no fim da tarde]',
+      },
+      {
+        tipo: 'texto',
+        texto: 'A verdade, gatinha, é que durante muito tempo nós fingimos que não éramos feitos um para o outro... mas a gente sabe a verdade, e eu te amo.',
+      },
+      {
+        tipo: 'imagem',
+        // Quando existir: 'assets/images/yourname-escadaria.webp'
+        arquivo: '',
+        alt: '[Uma escadaria numa rua tranquila]',
+        legenda: '[A escadaria onde tudo se resolve.]',
+      },
+      {
+        tipo: 'par',
+        dele: 'assets/images/yourname-visao-dele.webp',
+        dela: 'assets/images/yourname-visao-dela.webp',
+        legendaDele: 'Você',
+        legendaDela: 'Eu',
+        // Onde a fita vermelha está em cada imagem, para o fio sair e chegar
+        // exatamente ali. x vai de 0 (borda esquerda) a 1 (borda direita); y vai
+        // de 0 (topo) a 1 (base). Se trocar as imagens, ajuste estes números.
+        fioDele: { x: 0.27, y: 0.86 },
+        fioDela: { x: 0.02, y: 0.81 },
+      },
+      {
+        tipo: 'imagem',
+        // Quando existir: 'assets/images/yourname-cordao.webp'
+        arquivo: '',
+        alt: '[Um cordão trançado vermelho]',
+        legenda: '',
+      },
+      {
+        tipo: 'texto',
+        texto: 'Se um dia eu acordar sem lembrar de nada, eu queria que sobrasse pelo menos uma lembrança sua, para que, mesmo sem lembrar, eu me apaixonasse por você todo dia.',
+      },
     ],
-    mao: 'Que sorte a minha viver na mesma época que você.',
+
+    // Texto do botão do fim do capítulo: ela guarda esta carta no bolso. É ao
+    // guardar esta que o fio vermelho aparece.
     fechar: 'Guardar no bolso',
+
+    // Só é usado se o texto de cima ficar vazio (''): aí o fecho vira só o fio
+    // sublinhado, e este nome é lido em voz alta por leitores de tela.
+    rotuloFechar: 'Guardar no bolso',
   },
 
   /* --------------------------------------------------------------------------

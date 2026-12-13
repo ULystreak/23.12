@@ -18,7 +18,15 @@ function listarImagens(conteudo) {
     if (typeof v === 'string' && v.trim() && !lista.includes(v)) lista.push(v);
   };
   for (const f of conteudo?.musica?.faixas || []) por(f?.capa);
-  for (const nome of ['fliperama', 'coelhinho', 'crepusculo']) por('assets/images/' + nome + '.webp');
+  por(conteudo?.poppy?.fundo);
+  for (const b of conteudo?.poppy?.blocos || []) por(b?.arquivo);
+  por(conteudo?.yourname?.capa);
+  por(conteudo?.yourname?.fundo);
+  for (const b of conteudo?.yourname?.blocos || []) {
+    por(b?.arquivo);
+    por(b?.dele);
+    por(b?.dela);
+  }
   por(conteudo?.mao?.imagem);
   return lista;
 }

@@ -31,8 +31,8 @@ const BOLSA_LIVRE = new Set([
 const RETOMAR = new Set(['inicio', 'poppy', 'carta2', 'yourname', 'mao', 'cartas', 'encontro', 'final', 'menu']);
 
 const carregar = {
-  poppy: () => import('../capitulos/poppy.js'),
-  yourname: () => import('../capitulos/yourname.js'),
+  poppy: () => import('../capitulos/poppy.js?v=cartas-4'),
+  yourname: () => import('../capitulos/yourname.js?v=cartas-4'),
   mao: () => import('../cenas/mao.js'),
   cartas: () => import('../cenas/cartas.js'),
   encontro: () => import('../cenas/encontro.js'),

@@ -17,7 +17,7 @@
 
 import { el, espera, quadro, svg, clamp, lerp, amortecer, semente, suave, vibrar, compilarComPrazo } from '../nucleo/util.js';
 import { curvas, comoPromise, revelarPalavras, ocultarPalavras } from '../nucleo/movimento.js';
-import { voltarAoMundo, temEncontro } from '../nucleo/diretor.js?v=livros-3';
+import { voltarAoMundo, temEncontro } from '../nucleo/diretor.js?v=cartas-4';
 import { criarFio } from '../mundo/fio.js';
 import { criarEnvelope } from '../mundo/envelope.js';
 import { criarEle } from '../mundo/ele.js';

@@ -12,8 +12,8 @@
 import { detectarAmbiente } from './nucleo/ambiente.js';
 import { configurarTempo, espera, el } from './nucleo/util.js';
 import { iniciarMovimento } from './nucleo/movimento.js';
-import { criarDiretor } from './nucleo/diretor.js?v=livros-3';
-import { criarRecursos } from './nucleo/recursos.js';
+import { criarDiretor } from './nucleo/diretor.js?v=cartas-4';
+import { criarRecursos } from './nucleo/recursos.js?v=cartas-4';
 import { criarSom } from './som.js';
 import { criarMusica } from './musica.js';
 import { criarInventario } from './inventario.js';
