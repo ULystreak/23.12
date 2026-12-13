@@ -120,23 +120,15 @@
   <link rel="stylesheet" href="css/encontro.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
   <link rel="stylesheet" href="css/final.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
   <link rel="stylesheet" href="css/resposta.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/menu.css?v=livros-2" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
+  <link rel="stylesheet" href="css/menu.css?v=livros-3" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
   <link rel="stylesheet" href="css/letra.css">
-
-  <!-- Carrega a capa e o título da mesma versão, inclusive em abas que já visitaram o menu. -->
-  <script type="importmap">
-    {"imports":{
-      "./js/cenas/menu.js": "./js/cenas/menu.js?v=livros-2",
-      "./js/mundo/livro.js": "./js/mundo/livro.js?v=livros-2"
-    }}
-  </script>
 
   <!-- O grafo inteiro do boot de uma vez: sem isto cada nível de import só era
        descoberto depois do anterior chegar (três idas à rede em fila). -->
   <link rel="modulepreload" href="js/nucleo/ambiente.js">
   <link rel="modulepreload" href="js/nucleo/util.js">
   <link rel="modulepreload" href="js/nucleo/movimento.js">
-  <link rel="modulepreload" href="js/nucleo/diretor.js">
+  <link rel="modulepreload" href="js/nucleo/diretor.js?v=livros-3">
   <link rel="modulepreload" href="js/nucleo/recursos.js">
   <link rel="modulepreload" href="js/som.js">
   <link rel="modulepreload" href="js/musica.js">
@@ -150,7 +142,7 @@
   <script defer src="lib/gsap.min.js"></script>
   <script defer src="lib/CustomEase.min.js"></script>
   <script defer src="lib/DrawSVGPlugin.min.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=livros-3"></script>
 </head>
 <body>
   <!-- O mundo 3D, atrás de tudo. -->

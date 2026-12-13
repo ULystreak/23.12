@@ -154,7 +154,7 @@ function montarLivros(secao, livros, calmo, mundo) {
       lados[misterio ? 2 : i % 2].append(conjunto);
       if (!mundo.ok) return;
       try {
-        const { criarLivro } = await import('../mundo/livro.js');
+        const { criarLivro } = await import('../mundo/livro.js?v=livros-3');
         criarLivro(mundo, botao, capa, i, calmo, livro);
       } catch (erro) {
         console.warn('[carta] usando a capa leve', erro);

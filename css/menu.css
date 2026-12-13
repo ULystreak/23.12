@@ -372,19 +372,20 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
 .livro-projecao { position: absolute; inset: 0; pointer-events: none; }
 .livro .livro-yourname {
   position: absolute;
-  inset: auto auto 117% 50%;
+  inset: auto auto calc(100% + clamp(10px, var(--largura) * .105, 20px)) 50%;
   pointer-events: none;
   transform: translateX(-50%);
   width: max-content;
   color: white;
-  font: 400 max(20px, calc(var(--largura) * .32))/1 Sacramento, cursive;
+  font: 400 max(20px, calc(var(--largura) * .30))/1 Sacramento, cursive;
   text-shadow: 0 0 6px #6ecfff, 0 0 16px #268bff88;
 }
 .livro-yourname svg {
-  position: absolute;
-  top: 94%;
-  left: -6%;
-  width: 112%;
+  /* O nó faz parte da altura do título, inclusive antes de a fonte carregar. */
+  display: block;
+  margin: -.04em 0 0 -4%;
+  width: 108%;
+  height: .50em;
   max-width: none;
   fill: none;
   stroke: #ff3556;

@@ -23,7 +23,7 @@
 
 import { clamp, el, espera, lerp, suave, vibrar } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
-import { temEncontro } from '../nucleo/diretor.js';
+import { temEncontro } from '../nucleo/diretor.js?v=livros-3';
 import { entregaNaMao } from './final.js';
 
 const gsap = window.gsap;

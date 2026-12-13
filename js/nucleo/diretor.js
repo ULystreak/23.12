@@ -37,7 +37,7 @@ const carregar = {
   cartas: () => import('../cenas/cartas.js'),
   encontro: () => import('../cenas/encontro.js'),
   final: () => import('../cenas/final.js'),
-  menu: () => import('../cenas/menu.js'),
+  menu: () => import('../cenas/menu.js?v=livros-3'),
 };
 const carregarEntrada = () => import('../cenas/senha.js');
 // A carta (e o envelope 3D que ela puxa) não segura a tela da senha: o main.js

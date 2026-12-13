@@ -58,7 +58,7 @@ for (const arquivo of arquivos) {
   const de = relative(RAIZ, arquivo).replaceAll('\\', '/');
   const conferir = (caminho, nomes) => {
     if (!caminho.startsWith('.')) return;
-    const alvo = resolve(dirname(arquivo), caminho);
+    const alvo = resolve(dirname(arquivo), caminho.split(/[?#]/)[0]);
     if (!existsSync(alvo)) {
       problemas.push(`${de}: o arquivo ${caminho} não existe`);
       return;
@@ -96,7 +96,7 @@ mapa.__entrada = '../cenas/senha.js';
 for (const [chave, nomes] of usos) {
   const caminho = mapa[chave];
   if (!caminho) continue;
-  const alvo = resolve(dirname(diretor), caminho);
+  const alvo = resolve(dirname(diretor), caminho.split(/[?#]/)[0]);
   if (!existsSync(alvo)) {
     problemas.push(`js/nucleo/diretor.js: carregar.${chave} → ${caminho} não existe`);
     continue;
