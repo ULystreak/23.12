@@ -101,48 +101,28 @@
     })();
   </script>
 
-  <!-- As folhas com media="print" são das cenas depois da tela preta: baixam sem
-       segurar a primeira pintura e passam a valer ao chegar, na mesma ordem da
-       cascata. O main.js só monta o mundo (e nada sai da tela preta sem o mundo)
-       depois de todas terem chegado. -->
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/senha.css">
-  <link rel="stylesheet" href="css/mundo.css">
-  <link rel="stylesheet" href="css/musica.css">
-  <link rel="stylesheet" href="css/pergaminho.css?v=cartas-4" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/poppy.css?v=cartas-4" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/yourname.css?v=cartas-4" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/bolso.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/inventario.css">
-  <link rel="stylesheet" href="css/voz.css">
-  <link rel="stylesheet" href="css/cartas.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/mao.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/encontro.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/final.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/resposta.css" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/menu.css?v=livros-3" media="print" onload="this.media='all'" onerror="this.dataset.falhou=''" data-depois>
-  <link rel="stylesheet" href="css/letra.css">
-
-  <!-- O grafo inteiro do boot de uma vez: sem isto cada nível de import só era
-       descoberto depois do anterior chegar (três idas à rede em fila). -->
-  <link rel="modulepreload" href="js/nucleo/ambiente.js">
-  <link rel="modulepreload" href="js/nucleo/util.js">
-  <link rel="modulepreload" href="js/nucleo/movimento.js">
-  <link rel="modulepreload" href="js/nucleo/diretor.js?v=cartas-4">
-  <link rel="modulepreload" href="js/nucleo/recursos.js?v=cartas-4">
-  <link rel="modulepreload" href="js/som.js">
-  <link rel="modulepreload" href="js/musica.js">
-  <link rel="modulepreload" href="js/inventario.js">
-  <link rel="modulepreload" href="js/cenas/abertura.js">
-  <link rel="modulepreload" href="js/voz.js">
-  <link rel="modulepreload" href="js/letra.js">
-  <link rel="modulepreload" href="js/cenas/senha.js">
-
-  <script defer src="js/content.js?v=cartas-4"></script>
-  <script defer src="lib/gsap.min.js"></script>
-  <script defer src="lib/CustomEase.min.js"></script>
-  <script defer src="lib/DrawSVGPlugin.min.js"></script>
-  <script type="module" src="js/main.js?v=cartas-4"></script>
+  <template id="fontes">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/senha.css">
+    <link rel="stylesheet" href="css/mundo.css">
+    <link rel="stylesheet" href="css/musica.css">
+    <link rel="stylesheet" href="css/pergaminho.css">
+    <link rel="stylesheet" href="css/poppy.css">
+    <link rel="stylesheet" href="css/yourname.css">
+    <link rel="stylesheet" href="css/bolso.css">
+    <link rel="stylesheet" href="css/inventario.css">
+    <link rel="stylesheet" href="css/voz.css">
+    <link rel="stylesheet" href="css/cartas.css">
+    <link rel="stylesheet" href="css/mao.css">
+    <link rel="stylesheet" href="css/encontro.css">
+    <link rel="stylesheet" href="css/final.css">
+    <link rel="stylesheet" href="css/resposta.css">
+    <link rel="stylesheet" href="css/menu.css">
+    <link rel="stylesheet" href="css/letra.css">
+    <script src="lib/gsap.min.js"></script>
+    <script src="lib/CustomEase.min.js"></script>
+    <script src="lib/DrawSVGPlugin.min.js"></script>
+  </template>
 </head>
 <body>
   <!-- O mundo 3D, atrás de tudo. -->
@@ -172,6 +152,73 @@
     <div id="entrada-musica"></div>
   </section>
 
+  <aside id="falha-inicial" hidden role="alert" style="position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;padding:24px;background:#060914;color:#f6dca6;font:20px/1.6 Georgia,serif">
+    <p>A carta está demorando para abrir.</p>
+    <button type="button" style="margin:16px auto;padding:12px 26px;border:0;border-radius:32px;background:#f6dca6;color:#24182a;font:18px Georgia,serif">Tentar de novo</button>
+  </aside>
+  <script>
+    (async () => {
+      const versao = '2728d273f090';
+      const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+        && !new URLSearchParams(location.search).has('publicado');
+      const aviso = document.getElementById('falha-inicial');
+      const fontes = document.getElementById('fontes').content;
+      aviso.querySelector('button').onclick = () => {
+        const url = new URL(location.href);
+        url.searchParams.set('tentar', Date.now());
+        location.replace(url);
+      };
+      const vigia = setInterval(() => {
+        if (window.__carta?.etapa) {
+          aviso.hidden = true;
+          clearInterval(vigia);
+        } else if (performance.now() > 18000) aviso.hidden = false;
+      }, 500);
+
+      // Uma resposta vazia também dispara load. Valide o que o arquivo entregou.
+      async function carregar(caminho, pronto) {
+        for (let n = 0; n < 3; n++) {
+          const url = new URL(caminho, location.href);
+          if (!local) url.searchParams.set('v', versao);
+          if (n || location.search.includes('tentar=')) url.searchParams.set('r', Date.now());
+          const script = document.createElement('script');
+          script.src = url;
+          await new Promise(resolve => {
+            script.onload = script.onerror = resolve;
+            document.head.append(script);
+          });
+          if (pronto()) return;
+          script.remove();
+        }
+        throw Error('Não foi possível carregar ' + caminho);
+      }
+      try {
+        const dados = carregar('js/content.js', () => !!window.CONTEUDO?.senha);
+        if (local) {
+          // Prévia com os arquivos editáveis, sem precisar gerar o pacote a cada mudança.
+          const estilos = [...fontes.querySelectorAll('link')].map(link => new Promise(resolve => {
+            const folha = link.cloneNode();
+            folha.onload = folha.onerror = resolve;
+            document.head.append(folha);
+          }));
+          const nomes = ['gsap', 'CustomEase', 'DrawSVGPlugin'];
+          let i = 0;
+          for (const lib of fontes.querySelectorAll('script')) {
+            const nome = nomes[i++];
+            await carregar(lib.getAttribute('src'), () => !!window[nome]);
+          }
+          await Promise.all([dados, ...estilos]);
+          await import('./js/main.js');
+        } else {
+          await Promise.all([dados, carregar('lib/carta.min.js', () => !!window.iniciarCarta)]);
+          window.iniciarCarta();
+        }
+      } catch (erro) {
+        console.error('[carta] carregamento', erro);
+        aviso.hidden = false;
+      }
+    })();
+  </script>
   <noscript>
     <style>
       #mundo, #mundo-leve, #palco, #pergaminho, #mini, #inventario, #bolso, #entrada { display: none !important; }

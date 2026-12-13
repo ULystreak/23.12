@@ -129,6 +129,8 @@ npx serve
 Depois abra o endereço que ele mostrar (em geral http://localhost:3000). Abrir o index.html com dois cliques não funciona: os módulos do site precisam de um servidor.
 
 ## 11. Publicar
+A prévia local usa os arquivos editáveis. Para instalar o empacotador uma vez, rode `npm install --no-save --package-lock=false esbuild@0.28.2`. Depois de alterar os estilos, scripts ou textos, rode `node _dev/publicar.mjs` e inclua `lib/carta.min.js` e `index.html` no commit. O parâmetro `?publicado=1` testa o pacote localmente. O teste `node _dev/testar-recarga.mjs` simula respostas vazias no carregamento e no F5.
+
 O GitHub Pages publica sozinho a cada envio para a branch main. A pasta `_dev/`, a pasta `output/` e os arquivos PRODUCT.md, DESIGN.md, LEIA-ME.md, colocar-letra.bat e colocar-textos.bat ficam de fora do site (`_config.yml`). As letras (`letra-1.txt`, `letra-2.txt`) e a pasta `textos/` nunca vão para o git (`.gitignore`).
 
 A prévia do link mostra o título "Para você" e a imagem do envelope (`og-capa.jpg`). O WhatsApp guarda a prévia por um tempo: trocar a imagem pode demorar a aparecer.
