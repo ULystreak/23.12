@@ -1,5 +1,6 @@
+import { volumeMensagem } from './volume-mensagem.js';
 /* ============================================================================
-   VOZ: o cartão "A minha voz"
+   VOZ: o cartão "Minha voz"
    ============================================================================
    Uma folha de papel com a fita cassete e a lista dos áudios com a voz dele
    (conteudo.voz.itens). Cada áudio tem tocar/pausar, um fio de progresso que
@@ -9,8 +10,7 @@
 
    Depois de liberada, a fita mora na bolsa como faixa fixa no alto, e o
    aparelho dela lembra (carta2312:voz): da visita seguinte em diante, a fita
-   já está lá desde o começo. Abre pela última carta do chão, pelo menu do
-   fim e pela própria bolsa.
+   já está lá desde o começo. Abre pela quarta carta ou pela bolsa.
 
    Atalhos de teste: ?voz=1 (a fita já vem na bolsa), ?voz=abrir (o cartão
    abre sozinho) e ?voz=0 (o aparelho esquece a fita).
@@ -21,7 +21,7 @@
 
 import { el, svg, clamp } from './nucleo/util.js';
 
-const CHAVE = 'carta2312:voz';
+const CHAVE = 'carta2312:voz-carta';
 const ID = 'voz';
 const ABAFAR = 0.05; // a música a 5% enquanto ele fala
 const TETO_ABAFAR = 30 * 60 * 1000; // o abafar sai sozinho em 30 min; abafar(1, 0) o cancela antes
@@ -30,7 +30,7 @@ const PASSOS = 1000; // resolução do fio de progresso
 const VEU_MS = 450; // o segundo toque de um duplo toque em quem abriu não fecha
 const PULO_S = 5; // setas no fio: 5 s para cada lado (o passo do range seria 1/1000)
 const PADRAO = {
-  titulo: 'A minha voz',
+  titulo: 'Minha voz',
   vazio: '[áudio {n} vem aqui]',
   tocar: 'Tocar',
   pausar: 'Pausar',
@@ -123,6 +123,7 @@ function lembrada() {
 const semNada = () => {};
 
 export function criarVoz(ctx) {
+  const volume = volumeMensagem(ctx.som);
   const dados = ctx.conteudo?.voz || {};
   const rot = dados.rotulos || {};
   const r = (chave) => texto(rot[chave]) || PADRAO[chave];
@@ -178,7 +179,8 @@ export function criarVoz(ctx) {
     abafada = true;
     const som = ctx.som;
     if (!som) return;
-    if (som.diagnostico?.().webAudio === false && som.estado?.tocando) {
+    const diag = som.diagnostico?.();
+    if (diag && !diag.webAudio && !diag.volumeNativo && som.estado?.tocando) {
       pausaMusica = true;
       som.pausar?.();
     } else {
@@ -252,6 +254,7 @@ export function criarVoz(ctx) {
     }
     raiz?.toggleAttribute('data-tocando', algum);
     if (algum) {
+      abaixarMusica();
       if (!quadroId) quadroId = requestAnimationFrame(laco);
       return;
     }
@@ -319,6 +322,7 @@ export function criarVoz(ctx) {
     }
     pausarTudo(f);
     atual = f;
+    volume.ligar(a);
     abaixarMusica();
     // O play() sai no toque, sem nada esperando antes (iPhone).
     a.play()
@@ -391,7 +395,7 @@ export function criarVoz(ctx) {
       href: f.arquivo,
       download: nomeParaBaixar(f.titulo, f.arquivo, f.n),
       'aria-label': `${r('baixar')}: ${f.nome}`,
-    }, svg(ICONE_BAIXAR));
+    }, [svg(ICONE_BAIXAR), el('span', { texto: r('baixar') })]);
 
     // Um touchstart vazio faz o :active funcionar no iPhone.
     for (const alvo of [f.botao, baixar]) alvo.addEventListener('touchstart', semNada, { passive: true });
@@ -438,6 +442,7 @@ export function criarVoz(ctx) {
         el('h2', { class: 'ui-titulo voz-titulo', id: 'voz-titulo', texto: titulo }),
         frase ? el('p', { class: 'ui-nota voz-frase', id: 'voz-frase', texto: frase }) : null,
         el('ol', { class: 'voz-lista' }, faixas.map(montarFaixa)),
+        volume.painel,
       ]),
       botaoFechar,
       anuncio,
@@ -591,10 +596,6 @@ export function criarVoz(ctx) {
     liberada = true;
     ctx.inventario.guardar?.(item());
   }
-  // Garantia: a cena final pode não chamar liberar().
-  ctx.diretor?.aoMudar?.((cena, etapa) => {
-    if (cena === 'final' && etapa === 'fim') api.liberar();
-  });
   if (pedido === '1' || pedido === 'abrir') {
     const parar = ctx.diretor?.aoMudar?.((cena) => {
       if (!cena || cena === 'senha' || cena === 'musica') return;

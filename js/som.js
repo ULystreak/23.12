@@ -322,6 +322,8 @@ export function criarSom(conteudo, amb) {
   let recusar = null;
   let pausaPendente = 0;
   let voltaAbafo = 0;
+  let volumeNativo = false;
+  let fatorNativo = 1;
   let rampaQuadro = 0;
   let pausadoPelaAba = false;
   let faladas = 0;
@@ -382,6 +384,7 @@ export function criarSom(conteudo, amb) {
     }
     if (!audio) return;
     cancelAnimationFrame(rampaQuadro);
+    valor *= fatorNativo;
     const de = audio.volume;
     const inicio = performance.now();
     const ms = Math.max(10, s * 1000);
@@ -435,6 +438,11 @@ export function criarSom(conteudo, amb) {
       /* sem sessão de áudio */
     }
 
+    try {
+      const teste = new Audio();
+      teste.volume = .5;
+      volumeNativo = teste.volume === .5;
+    } catch { volumeNativo = false; }
     const Contexto = window.AudioContext || window.webkitAudioContext;
     if (Contexto) {
       try {
@@ -558,6 +566,32 @@ export function criarSom(conteudo, amb) {
 
   // Se vier sem gesto (a cena da música chama também), o contexto nasce
   // suspenso e o primeiro gesto dela o acorda (acordar, aqui e em reanimar).
+  // As mensagens não passam pelo ganho da trilha, que fica baixo enquanto falam.
+  function canalMensagem(midia, analisar) {
+    if (!ctx) return null;
+    try {
+      const ganho = ctx.createGain();
+      const medidor = analisar ? ctx.createAnalyser() : null;
+      if (medidor) medidor.fftSize = 512;
+      const amostras = medidor && new Uint8Array(medidor.fftSize);
+      const fonte = ctx.createMediaElementSource(midia);
+      if (medidor) fonte.connect(medidor).connect(ganho);
+      else fonte.connect(ganho);
+      ganho.connect(ctx.destination);
+      return {
+        volume(nivel) { ganho.gain.setTargetAtTime(nivel, ctx.currentTime, .015); },
+        intensidade() {
+          if (!medidor) return 0;
+          medidor.getByteTimeDomainData(amostras);
+          let soma = 0;
+          for (const v of amostras) soma += (v-128)**2;
+          return Math.min(1, Math.sqrt(soma/amostras.length)/18);
+        },
+        fechar() { fonte.disconnect(); medidor?.disconnect(); ganho.disconnect(); },
+      };
+    } catch { return null; }
+  }
+
   function destravar() {
     if (!estado.destravado) {
       estado.destravado = true;
@@ -657,8 +691,15 @@ export function criarSom(conteudo, amb) {
 
   // Ganho próprio, separado do volume: os dois se multiplicam. Uma nova chamada cancela a volta pendente.
   function abafar(fator = 0.4, ms = 600) {
-    if (mudo || !ganhoAbafar) return;
+    if (mudo) return;
     clearTimeout(voltaAbafo);
+    if (!ganhoAbafar) {
+      if (!volumeNativo) return;
+      fatorNativo = clamp(fator);
+      if (estado.tocando) rampa(estado.volume, fatorNativo === 1 ? .5 : .15);
+      if (ms > 0) voltaAbafo = setTimeout(() => abafar(1, 0), ms);
+      return;
+    }
     deslizar(ganhoAbafar.gain, clamp(Number(fator) || 0, 0, 1), 0.15);
     voltaAbafo = setTimeout(() => deslizar(ganhoAbafar.gain, 1, 0.5), Math.max(0, Number(ms) || 0));
   }
@@ -711,7 +752,8 @@ export function criarSom(conteudo, amb) {
       contexto: ctx?.state ?? null,
       ganho: ganhoMusica?.gain.value ?? null,
       ganhoEfeitos: ganhoEfeitos?.gain.value ?? null,
-      abafo: ganhoAbafar?.gain.value ?? null,
+      volumeNativo,
+      abafo: ganhoAbafar?.gain.value ?? fatorNativo,
       tempo: audio?.currentTime ?? 0,
       duracao: Number.isFinite(d) ? d : 0,
       pausado: audio ? audio.paused : null,
@@ -725,6 +767,7 @@ export function criarSom(conteudo, amb) {
     estado,
     get faixas() { return faixas; },
     destravar,
+    canalMensagem,
     tocar,
     pausar,
     retomar,

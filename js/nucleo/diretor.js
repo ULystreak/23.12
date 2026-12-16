@@ -51,7 +51,7 @@ export function temSenha(conteudo) {
   return typeof c === 'string' && c.trim().length > 0;
 }
 
-/** As cartas do chão, na ordem: os amigos (chao-N) e, por último, a surpresinha (galeria). */
+/** As cartas do chão, na ordem: os amigos (chao-N) e, por último, a carta de voz. */
 export function cartasDoChao(conteudo) {
   const dados = conteudo?.cartasChao || {};
   const lista = [];
@@ -63,19 +63,20 @@ export function cartasDoChao(conteudo) {
     lista.push({
       id: `chao-${n}`,
       nome,
-      tipo: 'video',
+      tipo: item.audio ? 'audio' : 'video',
+      audio: item.audio,
+      niveis: item.niveis,
       video: typeof item.video === 'string' ? item.video : '',
       capa: typeof item.capa === 'string' ? item.capa : '',
+      foto: item.foto,
+      janela: item.janela === true,
       midias: [],
     });
   }
   const s = dados.surpresinha;
   const nomeS = typeof s?.nome === 'string' ? s.nome.trim() : '';
   if (nomeS) {
-    const midias = (Array.isArray(s.midias) ? s.midias : [])
-      .filter((m) => (typeof m?.foto === 'string' && m.foto) || (typeof m?.video === 'string' && m.video))
-      .map((m) => ({ foto: m.foto || '', video: m.video || '', legenda: typeof m.legenda === 'string' ? m.legenda : '' }));
-    lista.push({ id: 'chao-surpresinha', nome: nomeS, tipo: 'galeria', video: '', capa: '', midias, texto: String(s.texto || '').trim() });
+    lista.push({ id: 'chao-surpresinha', nome: nomeS, tipo: 'voz' });
   }
   return lista;
 }

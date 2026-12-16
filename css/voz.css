@@ -555,3 +555,6 @@ html.reduzido #voz .voz-item[data-tocando] .voz-tocar::after { animation: none; 
   #voz .voz-rolo,
   #voz .voz-item[data-tocando] .voz-tocar::after { animation: none; }
 }
+
+#voz .voz-baixar { display:flex; flex-direction:column; justify-content:center; gap:1px; font:600 11px/1.1 var(--fonte-mao); color:var(--ouro-claro); }
+#voz .voz-baixar svg { width:20px; height:20px }

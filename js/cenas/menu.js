@@ -241,7 +241,6 @@ export async function cenaMenu(ctx, { frio = false } = {}) {
   if (depois.raiz?.parentNode === palco) palco.insertBefore(secao, depois.raiz);
   else palco.append(secao);
   musica?.mostrarMini?.();
-  ctx.voz?.liberar?.(); // a fita vai para a bolsa
   mundo?.meteoros?.chuva?.();
   // O fundo fica preto: a alameda apaga enquanto a folha sobe (sem WebGL, é o CSS).
   mundo?.apagarAlameda?.(!doFim ? 0 : calmo ? 0.5 : 2.6);

@@ -1,58 +1,76 @@
-/* ============================================================================
-   CARTAS DO CHÃO: os amigos e "Nossos momentos" entre ela e ele
-   ============================================================================
-   Etapas: pousando → escolhendo ⇄ assistindo → seguindo. As cartas caem
-   deitadas no chão, desenhadas em DOM com a mesma perspectiva da câmera do
-   mundo (matrix3d por carta, `perspective` no campo); cada uma tem um botão
-   plano por cima, que recebe o toque e o foco. As dos amigos caem sem nome: o
-   nome é escrito à mão só depois de aberta. A última, "Nossos momentos" (a
-   antiga Surpresinha, sempre uma galeria), pousa com o nome escrito e fica
-   trancada no laço até as outras serem vistas.
-
-   Tocar abre o visor (vídeo, galeria ou cartão de exemplo) por cima de tudo;
-   ao fechar, o nome é escrito, a carta vai para a bolsa (lembrada em
-   localStorage `carta2312:chao`, para a retomada) e a luz corre pelo fio.
-   "Seguir em frente" só aparece quando a frase do chão sai.
-
-   A cena não mexe no fio, nele nem no envelope: só inclina o olhar
-   (`estado.olharChao`, que a câmera 3D desconta a cada quadro) e acende o fio
-   com pulsos. Ganchos: [data-acao="carta-chao"][data-id][data-estado],
-   [data-acao="fechar-carta"], [data-acao="seguir-cartas"][data-destaque] e
-   .carta-chao-visor[data-tipo="video|galeria|vazio"].
-   ========================================================================== */
-
-import { el, espera, svg, clamp, lerp, semente } from '../nucleo/util.js';
-import { curvas, comoPromise, revelarPalavras, ocultarPalavras } from '../nucleo/movimento.js';
+import { volumeMensagem } from '../volume-mensagem.js';
+// Quatro cartas na alameda. A voz e os vídeos podem ser reabertos pela bolsa.
+import { el, espera, svg, clamp } from '../nucleo/util.js';
+import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { cartasDoChao, temEncontro } from '../nucleo/diretor.js?v=cartas-4';
 import { criarEle } from '../mundo/ele.js';
 
-const GRAU = Math.PI / 180;
-const ALTURA_OLHOS = 1.5; // m; igual a mundo.js
 const DIST_ELE = 5.25; // m: onde ele fica quando ela para (igual a mao.js)
-const LARGURA = 0.44; // m: a carta no chão
-const PROPORCAO = 110 / 160; // a do desenho do envelope
 const ABAFAR = 0.04; // a música a 4% enquanto o vídeo fala
 const ABAFAR_MS = 30 * 60 * 1000; // teto do abafo; abafar(1, 0) desfaz antes
-const CHAVE = 'carta2312:chao';
+const CHAVE = 'carta2312:postais';
 const LUZ_LIVRE_MS = 2500; // toque livre no chão: no máximo uma luz por este tempo
-const ALVO_MIN = 46; // px: altura mínima do botão de cada carta
-const PONTA_CURTA = 28; // a aba da Surpresinha, para o nome caber embaixo dela
-const REPOUSO = { alt: 0, giro: 0, vira: 0, op: 1 };
-
-// Onde cada carta pousa: t vai de 0 (perto dela) a 1 (perto dele); x em metros
-// (multiplicado por `abre`). A sétima posição é sempre a da Surpresinha.
-const LUGARES_EM_PE = [
-  { t: 0.03, x: -0.31 }, { t: 0.1, x: 0.19 }, { t: 0.4, x: -0.5 },
-  { t: 0.47, x: 0.04 }, { t: 0.7, x: -0.74 }, { t: 0.76, x: -0.2 },
-  { t: 1, x: 0.54, fixo: true },
+// Cada aba traz um céu diferente, do pôr do sol até a madrugada.
+const ceus = [
+  ['#692f58','#ef9478','#ffda96','#be3c4c'],
+  ['#30376c','#9383cb','#ffb39e','#75448b'],
+  ['#0e3860','#368bac','#cfe3cb','#246882'],
+  ['#191637','#563759','#da7267','#a82038'],
 ];
-const LUGARES_DEITADO = [
-  { t: 0.5, x: -1.5 }, { t: 0.04, x: -0.98 }, { t: 0.66, x: -0.5 },
-  { t: 0.1, x: -0.04 }, { t: 0.55, x: 1.02 }, { t: 0.12, x: 1.5 },
-  { t: 1, x: 0.3, fixo: true },
+const selos = [
+  'M0 0C-23 -12 -8 -25 0 -6C7 -28 23 -12 4 -2C27 0 13 21 2 5C9 28 -12 22 -3 5C-19 22 -25 1 0 0Z',
+  'M3 -16A16 16 0 1 0 15 7A14 14 0 0 1 3 -16Z',
+  'M0 -18Q2 -2 16 0Q2 2 0 18Q-2 2 -16 0Q-2 -2 0 -18',
+  'M0 15C-32 -7 -9 -23 0 -9C9 -23 32 -7 0 15Z',
 ];
 
-/* ---- desenhos ---------------------------------------------------------------- */
+function envelope(k) {
+  const [noite,meio,luz,cera] = ceus[k];
+  const id = 'postal-' + k;
+  const estrelas = Array.from({length: 38}, (_,i) => {
+    const x = 16 + ((i*137 + k*51) % 368);
+    const y = 10 + ((i*39 + k*17) % 120);
+    return '<circle cx="'+x+'" cy="'+y+'" r="'+(i%6 ? 1.15 : 2.1)+'"/>';
+  }).join('');
+  return svg(`<svg viewBox="0 0 400 280" aria-hidden="true" class="postal-arte">
+    <defs>
+      <linearGradient id="${id}-papel" x2=".4" y2="1">
+        <stop stop-color="#efd2a5"/><stop offset=".65" stop-color="#fff7de"/><stop offset="1" stop-color="#e4c28e"/>
+      </linearGradient>
+      <linearGradient id="${id}-ceu" x2=".12" y2="1">
+        <stop stop-color="${noite}"/><stop offset=".65" stop-color="${meio}"/><stop offset="1" stop-color="${luz}"/>
+      </linearGradient>
+      <radialGradient id="${id}-cera" cx=".35" cy=".18" r=".84">
+        <stop stop-color="${cera}"/><stop offset=".72" stop-color="${cera}"/><stop offset="1" stop-color="#42192e"/>
+      </radialGradient>
+      <clipPath id="${id}-aba"><path d="M2 5Q2 2 9 2H391Q398 2 398 5L213 145Q200 154 187 145Z"/></clipPath>
+    </defs>
+    <rect x="1" y="2" width="398" height="276" rx="8" fill="url(#${id}-papel)" stroke="#ffdfa1" stroke-width="2"/>
+    <path d="M2 272L200 104L398 272V6H2Z" fill="#855632" opacity=".16"/>
+    <path d="M5 269L200 117L395 269" stroke="#ac8155" stroke-width="2" fill="none"/>
+    <path d="M6 273L200 121L394 273" stroke="#fffbe2" stroke-width="3" fill="none"/>
+    <path d="M2 7L190 162Q200 170 210 162L398 7" fill="#57202b" opacity=".22"/>
+    <g clip-path="url(#${id}-aba)">
+      <rect width="400" height="158" fill="url(#${id}-ceu)"/>
+      <g fill="#fff8d8">${estrelas}</g>
+      <path d="M0 119L70 64L98 85L116 77L150 101L203 119L246 90L261 94L306 60L400 111V160H0Z" fill="${noite}" opacity=".48"/>
+      <path d="M0 132L100 71L162 119L196 128L236 114L264 112L332 62L400 120V160H0Z" fill="${noite}" opacity=".7"/>
+      <path d="M12 4L200 145L388 4" stroke="#ffe2a3" fill="none" stroke-width="3"/>
+      <path d="M${k%2 ? '110 0L234 68' : '287 0L162 69'}" stroke="#ffeccf" stroke-width="1.7"/>
+      <path transform="translate(${k%2 ? 234 : 162} 68)" d="M0 -12L3 -2L13 0L3 2L0 12L-3 2L-13 0L-3 -2Z" fill="#fffce4"/>
+    </g>
+    <rect x="10" y="11" width="380" height="256" rx="4" fill="none" stroke="#d7ad69" stroke-width="2"/>
+    <path d="M1 136Q200 151 399 136M1 144Q200 142 399 144" fill="none" stroke="#ad243b" stroke-width="3"/>
+    <g transform="translate(200 142)">
+      <ellipse cy="6" rx="39" ry="38" fill="#54202c" opacity=".38"/>
+      <path d="M0 -40Q15 -40 22 -32Q38 -27 38 -12Q44 4 36 15Q30 35 14 36Q-3 45 -15 37Q-36 34 -37 17Q-46 0 -38 -14Q-35 -32 -19 -34Q-9 -42 0 -40" fill="url(#${id}-cera)" stroke="#ffcf8c" stroke-width="2"/>
+      <circle r="30" fill="none" stroke="#4b1328" stroke-width="4" opacity=".6"/>
+      <circle r="27" fill="none" stroke="#fcd597" stroke-width="1.6"/>
+      <path d="${selos[k]}" fill="#ffe0a1"/>
+    </g>
+    <g fill="#a87445"><path d="M37 229l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/><path d="M363 229l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></g>
+  </svg>`);
+}
 
 const icone = (d) => `<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
 const ICONE = {
@@ -65,45 +83,6 @@ const ICONE = {
 const glifo = (d) => `<svg class="cartao-glifo" viewBox="0 0 40 30" aria-hidden="true" focusable="false">${d}</svg>`;
 const GLIFO_VIDEO = glifo('<rect x="3.5" y="7" width="22" height="16" rx="3.5"/><path d="M25.5 13l9-4.8v13.6l-9-4.8z"/><circle cx="10" cy="12.5" r="1.6"/>');
 const GLIFO_CORACAO = glifo('<path d="M20 26.5C10 19.4 6.5 14.6 6.5 10.4a6.3 6.3 0 0 1 13.5-2.6 6.3 6.3 0 0 1 13.5 2.6c0 4.2-3.5 9-13.5 16.1z"/>');
-
-/** O envelope visto de costas (viewBox 160 × 110): folha, dobra e a aba que desce até `ponta`. */
-function envelope(ponta = 60) {
-  return '<svg class="carta-chao-papel" viewBox="0 0 160 110" aria-hidden="true" focusable="false">'
-    + '<rect class="cc-folha" x="1.5" y="1.5" width="157" height="107" rx="4"/>'
-    + '<path class="cc-dobra" d="M3 107L71 67Q80 61.5 89 67L157 107"/>'
-    + `<path class="cc-aba" d="M2 3.2Q2 1.5 4 1.5H156Q158 1.5 158 3.2L86 ${ponta - 3}Q80 ${ponta + 1.5} 74 ${ponta - 3}Z"/>`
-    + '</svg>';
-}
-
-// A sombra do fio fica deslocada (0,5; 1,3): a luz vem do alto, à esquerda.
-const fio = (d) => `<path class="cc-fio-sombra" transform="translate(0.5 1.3)" d="${d}"/><path class="cc-fio" d="${d}"/>`;
-
-// Amigos: uma cruz de fio, com o laço no cruzamento (40, 38).
-const LACO_AMIGO = 'M40 38c-5.5-7.5-16-10.5-18.5-5.5s8.5 8 18.5 5.5zM40 38c5.5-7.5 16-10.5 18.5-5.5s-8.5 8-18.5 5.5zM39 39.5l-6 11.5M41 39.5l7 10.5';
-const AMARRA = '<svg class="carta-chao-fio" viewBox="0 0 160 110" aria-hidden="true" focusable="false">'
-  + fio('M40 1.5V108.5M1.5 38H158.5') + fio(LACO_AMIGO)
-  + '<circle class="cc-no" cx="40" cy="38" r="2.6"/></svg>';
-
-// Surpresinha: duas voltas na metade de cima e o laço com um coração de lacre
-// no nó (80, 31). As voltas e as alças são o que se desfaz (CSS, data-trancada).
-const VOLTAS = 'M1.5 29.6Q80 27.4 158.5 29.6M1.5 34.6Q80 32.4 158.5 34.6';
-const ALCA_E = 'M80 31.5c-7-9-21-12-23.5-6s12 9.5 23.5 6zM78.5 33l-8.5 13';
-const ALCA_D = 'M80 31.5c7-9 21-12 23.5-6s-12 9.5-23.5 6zM81.5 33l7.5 14';
-const LACRE = '<svg class="carta-chao-fio" viewBox="0 0 160 110" aria-hidden="true" focusable="false">'
-  + '<g class="cc-amarra">'
-  + `<g class="cc-volta">${fio(VOLTAS)}</g>`
-  + `<g class="cc-alca" data-lado="e">${fio(ALCA_E)}</g>`
-  + `<g class="cc-alca" data-lado="d">${fio(ALCA_D)}</g>`
-  + '</g>'
-  + '<path class="cc-lacre" d="M80 39c-6.2-4.3-8.8-7.6-8.8-10.6a4.4 4.4 0 0 1 8.8-1.7 4.4 4.4 0 0 1 8.8 1.7c0 3-2.6 6.3-8.8 10.6z"/>'
-  + '</svg>';
-
-/** FOV vertical da câmera do mundo: 58° em pé, 42° deitado (a mesma conta de mundo.js). */
-function fovPara(aspecto) {
-  return lerp(58, 42, clamp((aspecto - 0.8) / 0.55));
-}
-
-/* ---- escrita à mão ------------------------------------------------------------ */
 
 const COM_PREFIXO = 'webkitClipPath' in document.documentElement.style;
 
@@ -191,7 +170,145 @@ function esquecerChao() {
 
 /* ---- o visor: vídeo, galeria ou cartão de exemplo ------------------------------- */
 
-/** Solta um vídeo de vez: o iPhone segura poucos decodificadores vivos. */
+// O papel envelhecido e o pó acompanham a mesma foto, inclusive no zoom.
+function revelarMemoria(retrato, ampliada, suave) {
+  const camada = el('span', { class: 'memoria-antiga', 'aria-hidden': 'true' });
+  const antiga = retrato.querySelector('img').cloneNode();
+  antiga.alt = '';
+  const po = document.createElement('canvas');
+  const w = 362, h = 640;
+  po.width = w;
+  po.height = h;
+  const ctx = po.getContext('2d');
+  if (!ctx) return;
+  camada.append(antiga, po);
+  let ativo = true;
+  const acompanhar = () => ativo && (ampliada.parentNode.hidden ? retrato : ampliada).append(camada);
+  acompanhar();
+
+  // Textura fixa: fibras, manchas e desgaste das bordas. O ruído não pisca.
+  const papel = ctx.createImageData(w,h);
+  const dados = papel.data;
+  for (let y=0; y<h; y++) {
+    const fibra = 6 * Math.random();
+    for (let x=0; x<w; x++) {
+      const i = (y*w+x)*4;
+      const borda = Math.pow(Math.max(Math.abs(x/w*2-1),Math.abs(y/h*2-1)),5);
+      const nuvem = Math.sin(.031*x + Math.cos(.047*y)) * 14
+        + Math.sin(.021*y + x*.008)*17 + Math.sin(.11*y + .09*x)*5;
+      const luz = 157 + nuvem + fibra - 72*borda + 95*(Math.random()-.5);
+      dados[i] = luz+26;
+      dados[i+1] = luz-8;
+      dados[i+2] = luz-49;
+      dados[i+3] = 134 + 84*borda + Math.random()*47;
+    }
+  }
+  ctx.putImageData(papel,0,0);
+  for (let i=0; i<4700; i++) {
+    ctx.fillStyle = Math.random()<.52 ? '#42220f50' : '#fff3cd85';
+    const raio = .3 + Math.random()**6 * 2.5;
+    ctx.beginPath();
+    ctx.arc(Math.random()*w,Math.random()*h,raio,0,2*Math.PI);
+    ctx.fill();
+  }
+  for (let i=0;i<34;i++) {
+    ctx.strokeStyle = '#fff4cf55';
+    const x = Math.random()*w, y = Math.random()*h;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(x+Math.random()*7-3,y+Math.random()*190);
+    ctx.stroke();
+  }
+
+  // O pincel apaga o pó em passadas curvas. A pressão cai nas bordas.
+  const pincel = document.createElement('canvas');
+  pincel.width = pincel.height = 240;
+  const c = pincel.getContext('2d');
+  const ponta = c.createRadialGradient(120,120,0,120,120,120);
+  ponta.addColorStop(0,'#000');
+  ponta.addColorStop(.48,'#000b');
+  ponta.addColorStop(.78,'#0003');
+  ponta.addColorStop(1,'#0000');
+  c.fillStyle = ponta;
+  c.fillRect(0,0,240,240);
+  c.globalCompositeOperation = 'destination-out';
+  for (let i=0;i<150;i++) {
+    c.fillStyle = 'rgba(0,0,0,' + Math.random()*.85 + ')';
+    c.fillRect(0,Math.random()*240,240,Math.random()*3);
+  }
+  ctx.globalCompositeOperation = 'destination-out';
+
+  const ar = document.createElement('canvas');
+  ar.width = w+180;
+  ar.height = h+180;
+  ar.className = 'memoria-ar';
+  const vento = ar.getContext('2d');
+  camada.append(ar);
+  const graos = [];
+  const inicio = performance.now();
+  let id, ultimo = -100, passo = -1;
+  function parar() {
+    cancelAnimationFrame(id);
+    ativo = false;
+    camada.remove();
+  }
+  function pintar(agora) {
+    // A foto entra por 6 s. Só depois aceleram as seis passadas de limpeza.
+    const tempo = Math.max(0, (agora-inicio)/1000 - 3.6);
+    const t = tempo + Math.max(0, tempo - 2.4) * .25;
+    if (t >= 21) return parar();
+    id = requestAnimationFrame(pintar);
+    if (agora-ultimo < 30) return;
+    ultimo = agora;
+    // O sépia continua visível depois da limpeza e recupera a cor aos poucos.
+    antiga.style.opacity = String(1 - clamp((t-10)/10.8));
+    po.style.opacity = String(1 - clamp((t-15.8)/4.8));
+    if (suave) {
+      po.style.opacity = String(1-clamp(t/13));
+      return;
+    }
+    const alvo = Math.min(719,Math.floor((t-2.4)*48));
+    while (passo < alvo) {
+      passo++;
+      const faixa = Math.floor(passo/120);
+      const u = (passo%120)/119;
+      const lado = faixa%2 ? -1 : 1;
+      const x = w/2 - lado*(w/2+52)*Math.cos(Math.PI*u);
+      const y = 46 + faixa*108 + 52*(u-.5) - 35*Math.sin(Math.PI*u) + 7*Math.sin(u*9+faixa);
+      ctx.drawImage(pincel,x-120,y-120);
+      if (x < 0 || x > w) continue;
+      for (let j=0;j<6;j++) {
+        graos.push({x:x+90+Math.random()*58-29,y:y+90+Math.random()*126-63,
+          inicio:2.4+passo/48, vida:1+Math.random()*2.2, dx:lado*(30+Math.random()*96),
+          dy:55+Math.random()*130, r:.6+Math.random()**4*3.8, fase:Math.random()*6.28});
+      }
+    }
+    vento.clearRect(0,0,ar.width,ar.height);
+    for (let i=graos.length-1;i>=0;i--) {
+      const g = graos[i], p = (t-g.inicio)/g.vida;
+      if (p>=1) { graos.splice(i,1); continue; }
+      const x = g.x+g.dx*p+18*p*Math.sin(g.fase+8*p);
+      const y = g.y-g.dy*p;
+      const a = Math.sin(Math.PI*p)*(.7+.3*Math.cos(g.fase+12*p));
+      if (g.r>3) {
+        vento.fillStyle = '#ffbc65';
+        vento.globalAlpha = a*.16;
+        vento.beginPath();
+        vento.arc(x,y,g.r*3,0,Math.PI*2);
+        vento.fill();
+      }
+      vento.fillStyle = g.r>2 ? '#fff1ba' : '#efc796';
+      vento.globalAlpha = a;
+      vento.beginPath();
+      vento.arc(x,y,g.r,0,Math.PI*2);
+      vento.fill();
+    }
+  }
+  pintar(inicio);
+  return { parar, acompanhar };
+}
+
+/** Solta o vídeo ao fechar o visor. */
 function soltar(video) {
   if (!video) return;
   try {
@@ -248,7 +365,7 @@ function criarVisor(ctx) {
     abafada = true;
     const diag = som?.diagnostico?.();
     // No mudo não há o que pausar: cai no abafar, que é vazio.
-    if (diag && !diag.webAudio && !diag.mudo && som.estado?.tocando) {
+    if (diag && !diag.webAudio && !diag.volumeNativo && !diag.mudo && som.estado?.tocando) {
       pausouMusica = true;
       som.pausar?.();
     } else {
@@ -306,11 +423,12 @@ function criarVisor(ctx) {
     const ouvir = (alvo, evento, fn, op) => alvo.addEventListener(evento, fn, { ...op, signal: sinal.signal });
     const focoAntes = document.activeElement;
     const { nome } = carta;
-    const tipo = falhas.has(carta.id) ? 'vazio' : carta.video ? 'video' : carta.midias?.length ? 'galeria' : 'vazio';
+    const tipo = falhas.has(carta.id) ? 'vazio' : carta.audio ? 'audio' : carta.video ? 'video' : carta.midias?.length ? 'galeria' : 'vazio';
     let falhou = falhas.has(carta.id);
     let fechando = false;
     let terminou = false;
     let quadroId = 0;
+    let fecharFoto;
     let alternar = null;
     let tocarVideo = null;
     let saida = null;
@@ -348,6 +466,7 @@ function criarVisor(ctx) {
       const tinhaFoco = miolo.contains(document.activeElement);
       miolo.replaceChildren(cartao(carta, { semGlifo }));
       rodape.querySelector('.ui-coracao')?.remove();
+      rodape.querySelector('.postal-baixar')?.remove();
       papel.classList.remove('visor-carregando', 'visor-pausado', 'visor-galeria');
       raiz.dataset.tipo = 'vazio';
       if (tinhaFoco) fechar.focus({ preventScroll: true });
@@ -366,32 +485,128 @@ function criarVisor(ctx) {
     };
 
     /* -- vídeo: sem controles nativos; tocar na imagem pausa e toca -- */
-    function montarVideo() {
+    function montarMidia() {
+      const soAudio = tipo === 'audio';
+      const arquivo = carta.audio || carta.video;
       papel.classList.add('visor-carregando');
-      const video = el('video', {
+      const video = el(soAudio ? 'audio' : 'video', {
         class: 'visor-video',
         playsinline: true,
         'webkit-playsinline': true,
         disablepictureinpicture: true,
         disableremoteplayback: true,
         preload: 'auto',
-        poster: carta.capa || null,
+        poster: soAudio ? null : carta.capa || null,
         'aria-hidden': 'true',
       });
       video.playsInline = true;
       video.controls = false;
-      video.src = carta.video;
+      video.src = arquivo;
+      rodape.append(el('a', {
+        class: 'postal-baixar', href: arquivo, download: arquivo.split('/').pop().split('?')[0],
+        dataset: { acao: soAudio ? 'baixar-audio' : 'baixar-video' },
+      }, soAudio ? 'Baixar áudio' : rotulos.baixar || 'Baixar vídeo'));
       videos.push(video);
-      const tocarTexto = rotulos.tocar || 'Tocar o vídeo';
-      const pausarTexto = rotulos.pausar || 'Pausar o vídeo';
+      const tocarTexto = soAudio ? 'Tocar o áudio' : rotulos.tocar || 'Tocar o vídeo';
+      const pausarTexto = soAudio ? 'Pausar o áudio' : rotulos.pausar || 'Pausar o vídeo';
       const tela = el('div', { class: 'visor-tela', role: 'button', tabindex: '0', 'aria-label': pausarTexto }, [
         video,
         el('span', { class: 'visor-pausa', 'aria-hidden': 'true' }, svg(ICONE.tocar)),
       ]);
+      const volume = volumeMensagem(som);
+      const canal = volume.ligar(video, soAudio);
+      sinal.signal.addEventListener('abort', volume.fechar, { once: true });
+      let animarVoz;
+      if (soAudio) {
+        tela.classList.add('visor-fala');
+        const retrato = el('img', { class: 'fala-retrato', src: carta.capa, alt: '' });
+        const halo = el('span', 'fala-halo');
+        const barras = Array.from({length: 29}, () => el('i'));
+        tela.prepend(halo, retrato, el('span', {class:'fala-onda', 'aria-hidden':true}, barras));
+        const niveis = atob(carta.niveis || '');
+        let nivel = 0, ultima = 0;
+        animarVoz = () => {
+          const agora = performance.now();
+          if (agora - ultima < 33 && !video.paused) return;
+          ultima = agora;
+          const sinal = canal?.intensidade() ?? (niveis.charCodeAt(Math.floor(video.currentTime * 20)) / 255 || 0);
+          nivel = video.paused ? 0 : nivel*.54 + sinal*.46;
+          halo.style.opacity = String(.2 + nivel*.8);
+          if (calmo) return;
+          halo.style.transform = 'scale(' + (1 + nivel*.14) + ')';
+          retrato.style.transform = 'scale(' + (1 + nivel*.032) + ')';
+          barras.forEach((barra,i) => {
+            const onda = Math.abs(Math.cos(i*.73 + video.currentTime*6));
+            const altura = .08 + nivel*(.2+.8*onda)*Math.sin(Math.PI*(i+1)/30);
+            barra.style.transform = 'scaleY(' + altura + ')';
+          });
+        };
+        animarVoz();
+      }
       const tocar = el('button', { type: 'button', class: 'visor-tocar ui-redondo', hidden: true, 'aria-label': tocarTexto }, svg(ICONE.tocar));
       const linha = el('span', 'visor-progresso-fio');
       const conta = el('span', 'visor-progresso-conta');
-      miolo.append(tela, tocar, el('div', { class: 'visor-progresso', 'aria-hidden': 'true' }, [linha, conta]));
+      if (carta.janela) tela.classList.add('visor-janela');
+      const tempo = el('span', { class: 'visor-tempo', role: 'timer' }, '0:00 / --:--');
+      const formatar = (t) => Number.isFinite(t)
+        ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+        : '--:--';
+      const busca = el('input', {
+        type: 'range', class: 'visor-busca', min: 0, max: 1, step: .1, value: 0,
+        disabled: true, 'aria-label': soAudio ? 'Posição do áudio' : 'Posição do vídeo',
+      });
+      let arrastando = false;
+      let retomar = false;
+      const moverMarcador = (agora) => {
+        const p = video.duration > 0 ? clamp(agora / video.duration) : 0;
+        linha.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+        conta.style.transform = 'translateX(' + (p * 100).toFixed(2) + '%)';
+      };
+      ouvir(busca, 'pointerdown', () => {
+        arrastando = true;
+        retomar = !video.paused;
+        video.pause();
+      });
+      ouvir(busca, 'input', () => {
+        if (!arrastando) video.currentTime = busca.valueAsNumber;
+        moverMarcador(busca.valueAsNumber);
+        atualizarTempo();
+      });
+      const soltarBusca = (e) => {
+        if (!arrastando) return;
+        arrastando = false;
+        if (e.type !== 'pointercancel') video.currentTime = busca.valueAsNumber;
+        retomarPintura();
+        if (retomar && !fechando) tocarVideo();
+      };
+      ouvir(window, 'pointerup', soltarBusca);
+      ouvir(window, 'pointercancel', soltarBusca);
+      ouvir(busca, 'keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        video.currentTime = clamp(video.currentTime + (e.key === 'ArrowLeft' ? -5 : 5), 0, video.duration);
+        retomarPintura();
+      });
+      let ultimoSegundo = -1;
+      let duracao;
+      const atualizarTempo = () => {
+        if (!Number.isFinite(video.duration)) return;
+        if (duracao !== video.duration) {
+          busca.max = video.duration;
+          busca.disabled = false;
+        }
+        if (!arrastando && Math.abs(busca.valueAsNumber - video.currentTime) >= .1) busca.value = video.currentTime;
+        const segundo = Math.floor(arrastando ? busca.valueAsNumber : video.currentTime);
+        if (segundo === ultimoSegundo && duracao === video.duration) return;
+        ultimoSegundo = segundo;
+        duracao = video.duration;
+        busca.setAttribute('aria-valuetext', formatar(segundo) + ' de ' + formatar(duracao));
+        tempo.textContent = formatar(segundo) + ' / ' + formatar(duracao);
+      };
+      miolo.append(tela, tocar, el('div', 'visor-andamento', [
+        el('div', 'visor-progresso', [linha, conta, busca]),
+        tempo,
+      ]), volume.painel);
 
       const rotular = (tocando) => tela.setAttribute('aria-label', tocando ? pausarTexto : tocarTexto);
       const recusou = (erro) => {
@@ -407,7 +622,7 @@ function criarVisor(ctx) {
       };
       tocarVideo = () => {
         if (fechando || falhou) return;
-        abaixarMusica();
+        som?.destravar?.();
         try {
           video.play()?.catch?.(recusou);
         } catch (erro) {
@@ -419,14 +634,93 @@ function criarVisor(ctx) {
         if (video.paused || video.ended) tocarVideo();
         else video.pause();
       };
+      const foto = carta.foto;
+      let sincronizarFoto;
+      if (foto?.src) {
+        const imagem = el('img', { class: 'visor-foto', src: foto.src, alt: foto.alt });
+        const retrato = el('button', { class: 'visor-retrato', type: 'button', hidden: true, 'aria-label': 'Ampliar foto' }, imagem);
+        miolo.append(el('div', 'visor-lembranca', retrato));
+        const ampliada = el('span', 'visor-ampliada', imagem.cloneNode());
+        const zoom = el('button', {
+          class: 'visor-zoom', type: 'button', hidden: true, 'aria-label': 'Voltar ao vídeo',
+        }, [ampliada, el('span', 'visor-voltar', 'Voltar ao vídeo')]);
+        raiz.append(zoom);
+        let continuar = false;
+        let recolhendo = false;
+        function animarFoto(volta) {
+          const origem = retrato.getBoundingClientRect();
+          const destino = ampliada.getBoundingClientRect();
+          const x = origem.left + origem.width/2 - destino.left - destino.width/2;
+          const y = origem.top + origem.height/2 - destino.top - destino.height/2;
+          const suave = calmo || matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const inicio = suave ? {opacity: 0} : {
+            transform: 'translate(' + x + 'px,' + y + 'px) scale(' + origem.width/destino.width + ')',
+            opacity: .4,
+          };
+          const fim = {transform:'none', opacity:1};
+          const duracao = suave ? 240 : volta ? 480 : 950;
+          zoom.animate([{opacity:volta ? 1 : 0}, {opacity:volta ? 0 : 1}], {duration: duracao, easing:'ease-out'});
+          return ampliada.animate(volta ? [fim,inicio] : [inicio,fim], {
+            duration: duracao, easing: 'cubic-bezier(.22,.75,.2,1)',
+          });
+        }
+        ouvir(retrato, 'click', () => {
+          if (!zoom.hidden || fechando) return;
+          continuar = !video.paused;
+          video.pause();
+          zoom.hidden = false;
+          memoria?.acompanhar();
+          quadro.inert = fechar.inert = true;
+          zoom.focus({preventScroll:true});
+          animarFoto(false);
+        });
+        fecharFoto = () => {
+          if (zoom.hidden) return false;
+          if (recolhendo) return true;
+          recolhendo = true;
+          ampliada.getAnimations().forEach(a => a.finish());
+          animarFoto(true).onfinish = () => {
+            recolhendo = false;
+            zoom.hidden = true;
+            memoria?.acompanhar();
+            quadro.inert = fechar.inert = false;
+            retrato.focus({preventScroll:true});
+            if (continuar && !fechando && !document.hidden) tocarVideo();
+          };
+          return true;
+        };
+        ouvir(zoom, 'click', fecharFoto);
+        let memoria;
+        sinal.signal.addEventListener('abort', () => memoria?.parar(), { once: true });
+        sincronizarFoto = () => {
+          const ocultar = video.currentTime < foto.segundos;
+          if (retrato.hidden === ocultar || fechando || falhou) return;
+          memoria?.parar();
+          retrato.hidden = ocultar;
+          if (!ocultar) {
+            memoria = revelarMemoria(retrato, ampliada, calmo);
+          }
+        };
+        ouvir(video, 'seeked', sincronizarFoto);
+        ouvir(video, 'timeupdate', sincronizarFoto);
+      }
+
+      ouvir(video, 'durationchange', atualizarTempo);
+      ouvir(video, 'timeupdate', atualizarTempo);
+      ouvir(video, 'seeked', retomarAoBuscar);
+      function retomarAoBuscar() {
+        atualizarTempo();
+        retomarPintura();
+      }
+
       // O andamento: escala da linha e passo da conta, só transform.
       // Parado ou no fim, pinta a última posição e dorme até o próximo 'play'.
       const pintar = () => {
         quadroId = 0;
-        const d = video.duration;
-        const p = Number.isFinite(d) && d > 0 ? clamp(video.currentTime / d) : 0;
-        linha.style.transform = `scaleX(${p.toFixed(4)})`;
-        conta.style.transform = `translateX(${(p * 100).toFixed(2)}%)`;
+        atualizarTempo();
+        animarVoz?.();
+        sincronizarFoto?.();
+        if (!arrastando) moverMarcador(video.currentTime);
         if (!video.paused && !video.ended && !fechando && !falhou) quadroId = requestAnimationFrame(pintar);
       };
       const retomarPintura = () => {
@@ -443,6 +737,7 @@ function criarVisor(ctx) {
       });
       ouvir(video, 'play', retomarPintura);
       ouvir(video, 'playing', () => {
+        if (!video.paused && !fechando) abaixarMusica();
         retomarPintura();
         papel.classList.remove('visor-carregando', 'visor-pausado');
         if (document.activeElement === tocar) tela.focus({ preventScroll: true });
@@ -450,12 +745,14 @@ function criarVisor(ctx) {
         rotular(true);
       });
       ouvir(video, 'pause', () => {
+        if (video.paused) voltarMusica();
+        animarVoz?.();
         if (fechando || falhou || video.ended) return;
         papel.classList.remove('visor-carregando');
         papel.classList.add('visor-pausado');
         rotular(false);
       });
-      ouvir(video, 'ended', () => fecharVisor());
+      ouvir(video, 'ended', () => { voltarMusica(); fecharVisor(); });
       ouvir(video, 'error', falhar);
       ouvir(tela, 'click', () => alternar?.());
       ouvir(tela, 'keydown', (e) => {
@@ -565,17 +862,19 @@ function criarVisor(ctx) {
       atualizar();
     }
 
-    if (tipo === 'video') montarVideo();
+    if (tipo === 'video' || tipo === 'audio') montarMidia();
     else if (tipo === 'galeria') montarGaleria();
     else miolo.append(cartao(carta, { semGlifo: falhou }));
 
     /* -- teclado: Esc fecha, Tab fica dentro, Espaço e k alternam o vídeo -- */
-    const focaveis = () => [...raiz.querySelectorAll('button, [tabindex="0"], video[controls], a[href]')].filter(visivel);
+    const focaveis = () => [...raiz.querySelectorAll('button, input, [tabindex="0"], video[controls], a[href]')].filter(visivel);
     ouvir(document, 'keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        fecharVisor();
+        if (!fecharFoto?.()) fecharVisor();
+      } else if (quadro.inert) {
+        if (e.key === 'Tab') e.preventDefault();
       } else if (e.key === 'Tab') {
         const lista = focaveis();
         if (!lista.length) return;
@@ -698,6 +997,7 @@ function criarVisor(ctx) {
 export function abrirCartaDoChao(ctx, id) {
   const carta = cartasDoChao(ctx?.conteudo).find((c) => c.id === id);
   if (!carta) return Promise.resolve();
+  if (carta.tipo === 'voz') return ctx.voz.abrir();
   return visorDe(ctx).mostrar(carta);
 }
 
@@ -708,7 +1008,7 @@ export function semearCartas(ctx) {
   const cartas = cartasDoChao(ctx.conteudo);
   for (const id of lembradas()) {
     const carta = cartas.find((c) => c.id === id);
-    if (carta) inv.guardar({ id, tipo: carta.tipo, titulo: carta.nome, abrir: () => abrirCartaDoChao(ctx, id) });
+    if (carta && carta.tipo !== "voz") inv.guardar({ id, tipo: carta.tipo, titulo: carta.nome, abrir: () => abrirCartaDoChao(ctx, id) });
   }
 }
 
@@ -719,13 +1019,12 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
   const gsap = ctx.gsap || window.gsap;
   const calmo = !!amb?.reduzido;
   const dados = conteudo?.cartasChao || {};
-  const rotulos = dados.rotulos || {};
   const visor = visorDe(ctx);
   const palco = document.getElementById('palco');
   const acoes = document.getElementById('acoes');
   const sinal = new AbortController();
   const ouvir = (alvo, evento, fn, op) => alvo?.addEventListener(evento, fn, { ...op, signal: sinal.signal });
-  const cancelar = [];
+
 
   const campo = el('div', 'cartas-chao-campo');
   const leitor = el('p', { class: 'so-leitor', 'aria-live': 'polite' });
@@ -733,11 +1032,11 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
   if (acoes?.parentNode) acoes.parentNode.insertBefore(raiz, acoes);
   else (palco || document.body).append(raiz);
 
-  const olhar = { k: 0 };
+
   const abertas = new Set();
   const acesoAntes = Number(estado.fio?.acender?.()) || 0;
   const itens = [];
-  let medida = null;
+
   let eleFrio = null;
   let frase = null;
   let fraseFora = false;
@@ -750,7 +1049,7 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
   let tweenLuz = null;
   let faisca = null;
   let ultimaLuz = -Infinity;
-  let medindo = 0;
+
   let resolverFim;
   const fim = new Promise((resolve) => { resolverFim = resolve; });
 
@@ -762,201 +1061,16 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
     });
   };
 
-  /* -- a câmera da cena: as mesmas contas do mundo, em DOM -- */
-
-  // Um ponto do mundo (y a partir dos olhos, z negativo para a frente) visto
-  // pela câmera inclinada: quanto sobe e quanto está à frente dela.
-  const cima = (y, z, ct, st) => y * ct - z * st;
-  const frente = (y, z, ct, st) => -y * st - z * ct;
-
-  function eixos(item, giro, vira) {
-    const psi = (item.guinada + giro) * GRAU;
-    const fi = (item.tombo + vira) * GRAU;
-    const cp = Math.cos(psi);
-    const sp = Math.sin(psi);
-    const cf = Math.cos(fi);
-    const sf = Math.sin(fi);
-    return { u: [cp, 0, sp], v: [-sp * cf, -sf, cp * cf], sf };
-  }
-
-  // O centro da carta: balança enquanto cai e, deitada com o tombo, apoia a borda no chão.
-  function centro(item, alt, sf) {
-    return [
-      item.X + Math.sin(alt * 3.1 + item.fase) * 0.16 * Math.min(1, alt),
-      0.012 + (item.larg * PROPORCAO / 2) * Math.abs(sf) + alt - ALTURA_OLHOS,
-      -item.d,
-    ];
-  }
-
-  function matrizDe(item, a, k) {
-    const { f, teta, S } = medida;
-    const th = teta * k;
-    const ct = Math.cos(th);
-    const st = Math.sin(th);
-    const { u, v, sf } = eixos(item, a.giro, a.vira);
-    const p = centro(item, a.alt, sf);
-    // Colunas no espaço do CSS (y para baixo, z para ela): x, −cima, −frente.
-    const css = (w) => [w[0], -cima(w[1], w[2], ct, st), -frente(w[1], w[2], ct, st)];
-    const c1 = css(u);
-    const c2 = css(v);
-    // A terceira sai do produto das duas: a base fica uma rotação de verdade,
-    // sem o espelho que o eixo y do CSS traria (a face continua a da frente).
-    const c3 = [c1[1] * c2[2] - c1[2] * c2[1], c1[2] * c2[0] - c1[0] * c2[2], c1[0] * c2[1] - c1[1] * c2[0]];
-    const t = [p[0] * S, -cima(p[1], p[2], ct, st) * S, f - frente(p[1], p[2], ct, st) * S];
-    const n = (x) => x.toFixed(5);
-    return `matrix3d(${n(c1[0])},${n(c1[1])},${n(c1[2])},0,${n(c2[0])},${n(c2[1])},${n(c2[2])},0,`
-      + `${n(c3[0])},${n(c3[1])},${n(c3[2])},0,${t[0].toFixed(2)},${t[1].toFixed(2)},${t[2].toFixed(2)},1)`;
-  }
-
-  /** A caixa na tela da carta em repouso, com o olhar todo no chão (k = 1). */
-  function caixaEmRepouso(item) {
-    const { L, A, f, teta } = medida;
-    const ct = Math.cos(teta);
-    const st = Math.sin(teta);
-    const { u, v, sf } = eixos(item, 0, 0);
-    const p = centro(item, 0, sf);
-    const meiaL = item.larg / 2;
-    const meiaA = (item.larg * PROPORCAO) / 2;
-    const caixa = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const x = p[0] + u[0] * i * meiaL + v[0] * j * meiaA;
-      const y = p[1] + u[1] * i * meiaL + v[1] * j * meiaA;
-      const z = p[2] + u[2] * i * meiaL + v[2] * j * meiaA;
-      const fr = frente(y, z, ct, st);
-      const sx = L / 2 + (f * x) / fr;
-      const sy = A / 2 - (f * cima(y, z, ct, st)) / fr;
-      caixa.left = Math.min(caixa.left, sx);
-      caixa.right = Math.max(caixa.right, sx);
-      caixa.top = Math.min(caixa.top, sy);
-      caixa.bottom = Math.max(caixa.bottom, sy);
-    }
-    return caixa;
-  }
-
-  /** Mede a tela: o olhar, as distâncias do chão e o lugar, o tamanho e o botão de cada carta. */
-  function medir() {
-    medindo = 0;
-    const L = palco?.clientWidth || innerWidth;
-    const A = palco?.clientHeight || innerHeight;
-    const aspecto = L / A;
-    const tanM = Math.tan((fovPara(aspecto) * Math.PI) / 360);
-    const f = A / (2 * tanM);
-    // O olhar desce até o chão entre os dois caber na tela (entre 8° e 20°).
-    const teta = clamp(Math.atan(0.84 * tanM) - Math.atan(0.28 / DIST_ELE), 8 * GRAU, 20 * GRAU);
-    const dPerto = clamp(ALTURA_OLHOS / Math.tan(teta + Math.atan(0.58 * tanM)), 1.7, 3.1);
-    const dLonge = clamp(Math.max(dPerto + 1.25, 3.95), dPerto + 1.1, 4.25);
-    const S = f / 3.1; // px por metro: a 3,1 m a carta fica no tamanho do CSS
-    const emPe = aspecto < 0.9;
-    const meia = (dPerto * Math.cos(teta) + ALTURA_OLHOS * Math.sin(teta)) * tanM * aspecto;
-    const abre = emPe ? clamp((meia - 0.27) / 0.37, 0.6, 1.25) : clamp((meia - 0.3) / 1.9, 0.45, 1);
-    const maior = emPe ? 1.7 : lerp(1.32, 1.7, clamp((abre - 0.76) / 0.1));
-    const lugares = emPe ? LUGARES_EM_PE : LUGARES_DEITADO;
-    medida = { L, A, f, teta, S };
-    campo.style.perspective = `${f.toFixed(1)}px`;
-
-    for (const item of itens) {
-      const lugar = item.ultima ? lugares[6] : lugares[item.amigo % 6];
-      // Mais de seis amigos: outra fileira, um palmo ao lado.
-      const volta = item.ultima ? 0 : Math.floor(item.amigo / 6);
-      item.d = lerp(dPerto, dLonge, lugar.t);
-      item.X = lugar.x * (lugar.fixo ? 1 : abre) + volta * 0.2;
-      item.larg = LARGURA * (item.ultima ? maior : 1);
-      item.w = item.larg * S;
-      const h = item.w * PROPORCAO;
-      const z = String(100 - Math.round(item.d * 10));
-      Object.assign(item.desenho.style, {
-        width: `${item.w.toFixed(1)}px`,
-        height: `${h.toFixed(1)}px`,
-        marginLeft: `${(-item.w / 2).toFixed(1)}px`,
-        marginTop: `${(-h / 2).toFixed(1)}px`,
-        zIndex: z,
-      });
-      item.desenho.style.setProperty('--b', `${item.w.toFixed(1)}px`);
-      // O botão é a carta em repouso projetada, crescida até o alvo de toque.
-      const c = caixaEmRepouso(item);
-      const folgaX = Math.max(0, (ALVO_MIN - (c.right - c.left)) / 2);
-      const folgaY = Math.max(0, (ALVO_MIN - (c.bottom - c.top)) / 2);
-      Object.assign(item.botao.style, {
-        left: `${(c.left - folgaX).toFixed(1)}px`,
-        top: `${(c.top - folgaY).toFixed(1)}px`,
-        width: `${(c.right - c.left + 2 * folgaX).toFixed(1)}px`,
-        height: `${(c.bottom - c.top + 2 * folgaY).toFixed(1)}px`,
-        zIndex: z,
-      });
-      item.matriz = '';
-      if (item.escrito) caberNome(item);
-    }
-  }
-
-  function posar(item) {
-    const m = matrizDe(item, item.a, olhar.k);
-    if (m !== item.matriz) {
-      item.matriz = m;
-      item.desenho.style.transform = m;
-    }
-    const op = clamp(item.a.op).toFixed(3);
-    if (op !== item.op) {
-      item.op = op;
-      item.desenho.style.opacity = op;
-    }
-    // A sombra de folha pousada aparece quando a carta assenta.
-    const sombra = clamp(1 - item.a.alt / 0.45).toFixed(2);
-    if (sombra !== item.sombraOp) {
-      item.sombraOp = sombra;
-      item.sombra.style.opacity = sombra;
-    }
-  }
-
-  /* -- o nome escrito na carta -- */
-
-  /** Começa em 19% da largura da carta e encolhe 5% por passo enquanto estoura, até 16 passos. */
-  function caberNome(item) {
-    const n = item.nomeEl;
-    let tam = item.w * 0.19;
-    n.style.fontSize = `${tam.toFixed(2)}px`;
-    for (let i = 0; i < 16 && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1); i++) {
-      tam *= 0.95;
-      n.style.fontSize = `${tam.toFixed(2)}px`;
-    }
-  }
-
-  function escreverNome(item) {
-    if (item.escrito) return Promise.resolve();
-    item.escrito = true;
-    return escrever(gsap, item.nomeEl, item.carta.nome, { calmo, som, aoMontar: () => caberNome(item) });
-  }
-
   function marcar(item, estadoNovo) {
     item.botao.dataset.estado = estadoNovo;
-    item.desenho.dataset.estado = estadoNovo;
-    item.botao.setAttribute('aria-label', item.carta.nome);
+    item.desenho.querySelector('.postal-nome').textContent = item.carta.nome;
+    item.botao.querySelector('.postal-numero').textContent = '✓';
+    item.botao.setAttribute('aria-label', item.carta.nome + ' · aberta');
   }
 
-  const guardarNaBolsa = ({ carta }) => inventario?.guardar?.({
-    id: carta.id,
-    tipo: carta.tipo,
-    titulo: carta.nome,
-    abrir: () => visor.mostrar(carta),
-  });
-
-  const fechadas = () => itens.filter((i) => !i.ultima && !abertas.has(i.carta.id));
-
-  /** A Surpresinha tira o laço quando as outras já foram vistas. */
-  function destrancar() {
-    const s = itens.find((i) => i.ultima);
-    if (!s || !s.botao.hasAttribute('data-trancada') || fechadas().length) return;
-    for (const no of [s.botao, s.desenho]) {
-      no.removeAttribute('data-trancada');
-      no.removeAttribute('data-negou');
-    }
-    s.botao.removeAttribute('aria-disabled');
-  }
-
-  // Tocada antes da hora, ela não abre: o laço só aperta.
-  function negar({ desenho }) {
-    desenho.removeAttribute('data-negou');
-    void desenho.offsetWidth; // reinicia a animação
-    desenho.dataset.negou = '1';
+  function guardarNaBolsa({ carta }) {
+    if (carta.tipo === 'voz') return ctx.voz.liberar();
+    inventario?.guardar?.({ id: carta.id, tipo: carta.tipo, titulo: carta.nome, abrir: () => visor.mostrar(carta) });
   }
 
   /* -- a luz do fio: responde a cada carta, sem anunciar nada -- */
@@ -1005,31 +1119,6 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
     fio.acender(acesoAntes);
   }
 
-  /* -- quedas -- */
-
-  function cair(item) {
-    const { a, k } = item;
-    if (calmo) {
-      Object.assign(a, REPOUSO, { op: 0 });
-      return comoPromise(gsap.to(a, { op: 1, duration: 0.7, delay: 0.1 * k, ease: 'none' }));
-    }
-    Object.assign(a, { alt: 1.25 + (k % 3) * 0.14, giro: (k % 2 ? 1 : -1) * (50 + 9 * k), vira: 34, op: 0 });
-    const atraso = 0.2 * k;
-    gsap.to(a, { op: 1, duration: 0.3, delay: atraso, ease: 'none' });
-    gsap.to(a, { giro: 0, vira: 0, duration: 1.5, delay: atraso, ease: 'power2.out' });
-    return comoPromise(gsap.to(a, {
-      alt: 0,
-      duration: 1.35,
-      delay: atraso,
-      ease: 'sine.in',
-      onComplete: () => {
-        // O papel bate no chão e assenta.
-        som?.efeito?.('papel', { intensidade: 0.25 });
-        gsap.fromTo(a, { vira: -7 }, { vira: 0, duration: 0.9, ease: 'elastic.out(1, 0.45)', overwrite: 'auto' });
-      },
-    }));
-  }
-
   /* -- seguir em frente -- */
 
   /** Aparece discreto depois da primeira carta, só com a frase do chão já fora; destaca-se com todas abertas. */
@@ -1068,45 +1157,31 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
 
   async function abrirCarta(item) {
     if (saindo || ocupado || visor.aberto || inventario?.aberto || diretor.etapa() !== 'escolhendo') return;
-    if (item.botao.hasAttribute('data-trancada') && fechadas().length) {
-      negar(item);
-      return;
-    }
     ocupado = true;
     diretor.etapa('assistindo');
     som?.destravar?.();
     som?.efeito?.('papel');
     const { carta } = item;
-    // O texto dele conta como conteúdo: a carta abre no visor antes dos áudios.
-    const temMidias = carta.midias.length > 0 || !!carta.texto;
-    // "Nossos momentos" é o presente da voz dele: as fotos (se houver) passam antes dos áudios.
-    const comVoz = item.ultima && !!ctx.voz && (conteudo.voz?.itens?.length || 0) > 0;
     let falhou = false;
     try {
-      if (!comVoz || temMidias) {
-        anunciar(carta.nome);
-        // Ainda dentro do toque: nada de await antes daqui (o vídeo do Safari).
-        ({ falhou } = await visor.mostrar(carta, { de: item.desenho }));
-      }
-      if (comVoz) await ctx.voz.abrir();
+      anunciar(carta.nome);
+      if (carta.tipo === 'voz') await ctx.voz.abrir();
+      else ({ falhou } = await visor.mostrar(carta, { de: item.desenho }));
     } catch (erro) {
-      console.error('[carta] abrir a carta do chão', erro);
+      falhou = true;
+      console.error('[carta] abrir a carta', erro);
     }
-    // O estado muda antes de a etapa voltar a "escolhendo": os testes esperam isso.
     marcar(item, falhou ? 'falhou' : 'aberta');
     abertas.add(carta.id);
-    if (comVoz) ctx.voz.liberar?.();
-    if (!comVoz || temMidias) {
-      guardarNaBolsa(item);
-      lembrarNaBolsa(carta.id);
-    }
+    guardarNaBolsa(item);
+    lembrarNaBolsa(carta.id);
+    const dica = raiz.querySelector('.postal-dica');
+    dica.textContent = abertas.size === itens.length ? 'Guardei as quatro na sua bolsa.' : 'Você pode rever as cartas na bolsa.';
     inventario?.mostrarBotao?.();
     const todas = atualizarSeguir();
-    destrancar();
     ocupado = false;
     if (!saindo) diretor.etapa('escolhendo');
-    // A ordem é de propósito: a bolsa, a memória, o nome escrito e, por último, a luz.
-    escreverNome(item).then(correrLuz);
+    correrLuz();
     if (!amb?.toque) (todas && botaoSeguir ? botaoSeguir : item.botao).focus({ preventScroll: true });
   }
 
@@ -1134,175 +1209,85 @@ export async function cenaCartas(ctx, { frio = false } = {}) {
     }
 
     const lista = cartasDoChao(conteudo);
-    // A Surpresinha só existe se a última for a galeria: lugar fixo, nome desde o começo, laço.
-    const ultima = lista.at(-1)?.tipo === 'galeria' ? lista.at(-1) : null;
-    const sorteio = semente(31);
-    let amigos = 0;
-    lista.forEach((carta, k) => {
-      const eUltima = carta === ultima;
-      // O sorteio é consumido nesta ordem, carta por carta: mudar a ordem muda o chão.
-      const guinada = (sorteio() - 0.5) * 30;
-      const tombo = 17 + sorteio() * 8;
-      const fase = sorteio() * 6.28;
-      const rotulo = eUltima ? carta.nome : String(rotulos.carta || 'Carta {n}').replaceAll('{n}', String(k + 1));
-      const botao = el('button', {
-        type: 'button',
-        class: eUltima ? 'carta-chao carta-chao-surpresinha' : 'carta-chao',
-        'aria-label': rotulo,
-        dataset: { acao: 'carta-chao', id: carta.id, estado: 'fechada', tipo: carta.tipo },
-      });
-      const nomeEl = el('span', { class: 'carta-chao-nome', 'aria-hidden': 'true' });
-      const face = el('span', 'carta-chao-face');
-      face.innerHTML = envelope(eUltima ? PONTA_CURTA : 60) + (eUltima ? LACRE : AMARRA);
-      face.append(nomeEl);
-      const sombra = el('span', 'carta-chao-sombra');
-      // O vento vive dentro do desenho: o botão fica parado no chão.
-      const vento = el('span', { class: 'carta-chao-vento', style: { animationDelay: `${(-fase).toFixed(2)}s` } }, face);
-      const desenho = el('span', {
-        class: eUltima ? 'carta-chao-desenho carta-chao-surpresinha' : 'carta-chao-desenho',
-        'aria-hidden': 'true',
-        dataset: { estado: 'fechada' },
-      }, [sombra, vento]);
-      if (eUltima && lista.length > 1) {
-        botao.dataset.trancada = '1';
-        desenho.dataset.trancada = '1';
-        botao.setAttribute('aria-disabled', 'true');
-      }
-      // O botão vem antes do desenho: o CSS usa `.carta-chao + .carta-chao-desenho`.
-      campo.append(botao, desenho);
-      const item = {
-        carta, ultima: eUltima, k, amigo: eUltima ? -1 : amigos++, guinada, tombo, fase,
-        botao, desenho, sombra, nomeEl, escrito: false,
-        a: { ...REPOUSO, op: 0 }, d: 0, X: 0, larg: LARGURA, w: 0, matriz: '', op: '', sombraOp: '',
-      };
-      // A Surpresinha pousa com o nome escrito.
-      if (eUltima) {
-        item.escrito = true;
-        montarLetras(nomeEl, carta.nome);
-      }
-      // O touchstart vazio deixa o :active funcionar no iPhone.
-      ouvir(botao, 'touchstart', () => {}, { passive: true });
-      ouvir(botao, 'click', () => abrirCarta(item));
-      itens.push(item);
-    });
-
-    medir();
-
-    // Retomada: recarregar no meio da cena mantém as cartas abertas e na bolsa.
-    // O caminho normal recomeça a lista.
     const vistas = frio ? lembradas() : new Set();
     if (!frio) esquecerChao();
-    for (const item of itens) {
-      if (!vistas.has(item.carta.id)) continue;
-      marcar(item, 'aberta');
-      abertas.add(item.carta.id);
-      item.escrito = true;
-      montarLetras(item.nomeEl, item.carta.nome);
-      caberNome(item);
-      guardarNaBolsa(item);
+    const titulo = el('h2', 'postal-titulo', dados.titulo);
+    const indicacao = el('p', 'postal-dica', 'Toque em uma carta para abrir');
+    const fio = svg(`<svg class="postal-fio" viewBox="0 0 420 360" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" d="M-80 0Q30 147 208 82T337 156C225 241 169 135 198 172S259 150 211 171C151 204 -32 157 66 267S258 187 500 348"/>
+    </svg>`);
+    const conjunto = el('div','postal-conjunto',[titulo, campo, indicacao]);
+    conjunto.hidden = true;
+    campo.append(fio);
+    raiz.append(conjunto);
+    for (const [k,carta] of lista.entries()) {
+      const numero = String(k + 1).padStart(2, '0');
+      const desenho = el('span','postal-papel',[
+        envelope(k),
+        el('span','postal-nome'),
+      ]);
+      const botao = el('button', {
+        type: 'button', class: 'carta-chao',
+        dataset: { acao: 'carta-chao', id: carta.id, tipo: carta.tipo, estado: 'fechada' },
+        'aria-label': 'Carta ' + (k + 1),
+      }, [desenho, el('span','postal-numero', numero)]);
+      const item = { carta, desenho, botao };
+      itens.push(item);
+      if (vistas.has(carta.id)) {
+        marcar(item,'aberta');
+        abertas.add(carta.id);
+        guardarNaBolsa(item);
+      }
+      ouvir(botao, 'click', () => abrirCarta(item));
+      campo.append(botao);
     }
     if (abertas.size) inventario?.mostrarBotao?.();
-    destrancar();
-
-    // A letra à mão pode chegar depois da primeira medida.
-    Promise.resolve(document.fonts?.load?.('600 1em "Klee One"'))
-      .then(() => {
-        if (vivo) itens.forEach((i) => i.escrito && caberNome(i));
-      })
-      .catch(() => {});
-
-    const pararQuadro = mundo.aoQuadro(() => {
-      const k = olhar.k;
-      // mao.js também lê este valor; a câmera 3D desconta a inclinação a cada quadro.
-      estado.olharChao = mundo.ok && k > 0.0005 ? medida.teta * k : 0;
-      if (estado.olharChao) mundo.camera.rotation.x -= estado.olharChao;
-      for (const item of itens) posar(item);
-    });
-    if (typeof pararQuadro === 'function') cancelar.push(pararQuadro);
-    const pedirMedida = () => {
-      medindo ||= requestAnimationFrame(medir);
-    };
-    ouvir(window, 'resize', pedirMedida);
-    const pararTamanho = mundo.aoRedimensionar?.(pedirMedida);
-    if (typeof pararTamanho === 'function') cancelar.push(pararTamanho);
-    itens.forEach(posar);
-
-    // Toque livre no chão: a mesma luz, no máximo uma a cada 2,5 s.
+    if (abertas.size === itens.length) indicacao.textContent = 'Guardei as quatro na sua bolsa.';
     ouvir(window, 'pointerup', (e) => {
-      if (!vivo || saindo || visor.aberto || inventario?.aberto) return;
+      if (ocupado || visor.aberto || inventario?.aberto) return;
       if (e.target?.closest?.('button, a, input, textarea, #mini, #inventario, #voz, .carta-chao-visor')) return;
-      if (performance.now() - ultimaLuz < LUZ_LIVRE_MS) return;
-      correrLuz();
+      if (performance.now() - ultimaLuz >= LUZ_LIVRE_MS) correrLuz();
     });
 
     diretor.etapa('pousando');
-    gsap.to(olhar, { k: 1, duration: calmo ? 1 : 2.2, ease: calmo ? 'none' : 'sine.inOut' });
-    const texto = typeof dados.frase === 'string' ? dados.frase.trim() : '';
-    if (texto) {
-      // Embaixo, no chão vazio: no alto ela cairia em cima dele. Quem lê a tela
-      // ouve pelo aviso da cena; o texto em pedaços fica fora da leitura.
-      frase = el('p', { class: 'frase cartas-chao-frase', 'aria-hidden': 'true' });
+    if (dados.frase) {
+      frase = el('div', 'postal-recado', [
+        el('p', 'postal-frase', dados.frase),
+        svg('<svg aria-hidden="true" viewBox="0 0 280 42"><path pathLength="1" d="M1 25Q65 5 140 31C103 3 136 0 140 16C150 -6 171 9 140 31Q205 5 279 25"/></svg>'),
+      ]);
       raiz.append(frase);
-      revelarPalavras(frase, texto, { intervalo: 0.2, duracao: 1.5 });
-      anunciar(texto);
-    } else {
-      fraseFora = true;
+      anunciar(dados.frase);
+      await espera(calmo ? 3900 : 4500);
+      await comoPromise(gsap.to(frase,{ opacity:0, y:calmo ? 0 : -12, duration:.48 }));
+      frase.remove();
     }
-    await espera(calmo ? 300 : 700);
-    await Promise.all(itens.map(cair));
-
-    // "Seguir em frente" nunca cai em cima da frase: só aparece quando ela sai.
-    if (frase) {
-      espera(calmo ? 1600 : 2400)
-        .then(() => (vivo && !saindo ? ocultarPalavras(frase) : null))
-        .then(() => {
-          fraseFora = true;
-          atualizarSeguir();
-        });
-    } else {
-      atualizarSeguir();
-    }
+    conjunto.hidden = false;
+    campo.inert = true;
+    if (!calmo) som?.efeito?.('papel', { intensidade:.4 });
+    await comoPromise(gsap.fromTo(itens.map(i => i.botao),
+      { opacity:0, y:calmo ? 0 : 55, rotationX:calmo ? 0 : -42 },
+      { opacity:1, y:0, rotationX:0, duration:calmo ? .32 : .82, stagger:calmo ? 0 : .16, ease:'power3.out', clearProps:'transform,opacity' }));
+    campo.inert = false;
+    fraseFora = true;
+    atualizarSeguir();
     if (!amb?.toque && (!document.activeElement || document.activeElement === document.body)) {
       itens[0]?.botao.focus({ preventScroll: true });
     }
     diretor.etapa('escolhendo');
     await fim;
-
     diretor.etapa('seguindo');
     saindo = true;
     som?.efeito?.('toque');
-    const saidas = [];
-    if (botaoSeguir) {
-      // A transição de opacidade da pílula brigaria com o tween.
-      botaoSeguir.style.transition = 'none';
-      saidas.push(comoPromise(gsap.to(botaoSeguir, { autoAlpha: 0, duration: 0.5, ease: 'none' })));
-    }
-    itens.forEach((item, k) => {
-      gsap.killTweensOf(item.a);
-      saidas.push(comoPromise(gsap.to(item.a, { op: 0, duration: 0.6, delay: 0.05 * k, ease: curvas.branco.sair })));
-      if (!calmo) gsap.to(item.a, { alt: 0.1, vira: 10, duration: 0.9, delay: 0.05 * k, ease: 'sine.out' });
-    });
-    saidas.push(apagarLuz());
-    saidas.push(comoPromise(gsap.to(olhar, {
-      k: 0,
-      duration: calmo ? 0.8 : 1.6,
-      ease: calmo ? 'none' : 'sine.inOut',
-      overwrite: true,
-    })));
-    await Promise.all(saidas);
+    await Promise.all([
+      apagarLuz(),
+      comoPromise(gsap.to([raiz, botaoSeguir], { opacity:0, duration:calmo ? .38 : .85 })),
+    ]);
   } finally {
     vivo = false;
     sinal.abort();
-    cancelar.forEach((fn) => fn());
-    cancelAnimationFrame(medindo);
     faisca?.kill();
     tweenLuz?.kill();
-    gsap.killTweensOf(olhar);
-    for (const item of itens) gsap.killTweensOf(item.a);
-    // mao.js lê o olhar: ele volta a zero com a cena.
-    estado.olharChao = 0;
-    frase?.remove();
-    eleFrio?.sair?.(0.6);
+    eleFrio?.sair?.(.6);
     visor.voltarMusica();
     raiz.remove();
     botaoSeguir?.remove();

@@ -72,23 +72,23 @@ As imagens passam sozinhas, uma de cada vez, como cenas de um filme. Cada uma te
 - `mao.frase` ("Olha a sua mão."), `mao.escrito` (o que aparece escrito na palma), `mao.botao` ("Seguir o fio"), `mao.ele` (você no fim do fio, de costas, esperando).
 - `corrida.segundos`: quanto tempo ela corre até você (de 5 a 10; hoje 7).
 
-## 6. As cartas do chão (vídeos dos amigos)
-- `cartasChao.itens`: uma carta por amigo, na ordem. `nome` aparece escrito à mão na carta só DEPOIS que ela abre; `video` é o .mp4 em `assets/videos/` (`''` = cartão de exemplo "[vídeo de Nome vem aqui]").
+## 6. As quatro cartas
+- Em `js/content.js`, configure os envelopes em `cartasChao.itens`. Ana usa `video` e `foto`, com o instante da entrada em `segundos`. Tuctuc usa `audio` e `capa`. Se trocar a gravação, atualize ou remova `niveis`, a amplitude da voz em blocos de 50 ms codificada em base64 para navegadores sem Web Audio.
 - Formato do vídeo: MP4 (H.264 e AAC), em pé ou deitado, até uns 25 MB (ela vai abrir no 4G). Um minuto em 720p fica com uns 10 a 15 MB.
 - Para comprimir: um app de compressão no celular (MP4, 720p), o HandBrake ("Fast 720p30") ou o ffmpeg:
 
 ```
-ffmpeg -i original.mov -vf "scale=w=1280:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2" -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart assets/videos/sariel.mp4
+ffmpeg -i original.mov -vf "scale=w=1280:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2" -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart assets/videos/ana.mp4
 ```
 
 - Vídeo que não carrega: a carta mostra só o nome e conta como vista. Nada trava.
-- A última carta, "Nossos momentos" (no arquivo continua se chamando `surpresinha`; não troque esse nome), já cai com o nome escrito, fica amarrada com um laço do fio e só abre depois das outras. Fotos e vídeos em `surpresinha.midias` passam antes dos seus áudios.
+- A quarta carta, `surpresinha`, abre Minha voz. As quatro podem ser abertas em qualquer ordem e revistas na bolsa.
 
 ## 7. O fim: contador, resposta e a sua voz
 - `final.frase`: a frase escrita à mão, letra por letra, na última folha. `final.dicaChacoalhar`: no celular, a carta abre quando ela chacoalha o aparelho (o iPhone pede licença); no computador, ou se ela não deixar, o toque abre.
 - `contador.nascimento`: o número conta de 0 até os dias de vida dela hoje (8035 em 23/12/2026; 8036 no dia seguinte). `contador.conhecemos` pinta de vermelho os dias desde que vocês se conheceram. `contador.dias`: até 3 datas que acendem uma de cada vez (uns 2 segundos cada), com "no seu dia N:" e o seu texto.
 - `resposta`: a folha em que ela escreve de volta. O texto fica guardado só no aparelho dela. "Enviar para ele" abre o WhatsApp com o texto pronto (o número de `resposta.whatsapp`; o site é público, quem abrir o arquivo lê o número: deixe `''` se não quiser). Nada é enviado sozinho.
-- `voz`: os seus áudios. Ponha .mp3 ou .m4a em `assets/audio/` e escreva o caminho em `arquivo` (áudio do WhatsApp, .ogg/.opus, não toca no iPhone: converta). Enquanto `arquivo` estiver vazio, aparece "[áudio 1 vem aqui]". A fita "A minha voz" fica na bolsa; cada áudio tem tocar, pausar, o fio para ir e voltar e o botão de baixar (no iPhone vai para o app Arquivos, pasta Downloads).
+- Em `voz.itens`, preencha cada campo `arquivo` com o caminho de um MP3 ou M4A em `assets/audio/`. Cada uma das três faixas tem controles de reprodução e download.
 - `abertura.vozArquivo`: a sua voz dizendo a primeira frase (2 a 4 segundos), tocando uma vez, baixinho, por cima da música.
 
 ## 8. O céu do fim

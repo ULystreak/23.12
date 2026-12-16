@@ -617,24 +617,15 @@ window.CONTEUDO = {
 
   /* --------------------------------------------------------------------------
      A SUA VOZ
-     Três áudios com a sua voz, para ela ouvir sempre que quiser. Eles são o
-     presente da carta "Nossos momentos" (a última do chão): quando ela abre
-     essa carta, abre o cartão com os áudios, e depois a fita fica na bolsa.
-     O aparelho dela lembra disso: da segunda visita em diante a fita já está
-     na bolsa desde o começo. Tocar na fita abre um cartão com os áudios; cada
-     um tem tocar/pausar, o fio para ir e voltar, o tempo e o botão de baixar.
-     Enquanto a sua voz toca, a música do site abaixa sozinha e depois volta.
+     A quarta carta abre diretamente estas três gravações. Depois da leitura,
+     a fita fica na bolsa para ouvir e baixar de novo.
 
      COMO PÔR UM ÁUDIO
      1. Crie a pasta assets/audio/ e ponha o arquivo lá. Use .mp3 ou .m4a
         (os dois tocam no iPhone e no computador). Nome simples, sem espaço
         e sem acento: voz-1.mp3.
      2. Escreva o endereço em "arquivo": 'assets/audio/voz-1.mp3'.
-     3. Troque o "titulo" pelo nome que ela vai ler (apague os colchetes).
-     Enquanto "arquivo" estiver vazio, a linha aparece como "[áudio 1 vem
-     aqui]" e não toca: é só para você ver o lugar dela.
-     Áudio gravado no WhatsApp (.ogg ou .opus) NÃO toca no iPhone: converta
-     para .mp3 antes. Gravações do app Gravador do iPhone (.m4a) já servem.
+     3. Ajuste o título. Sem arquivo a faixa aparece em espera.
 
      O BOTÃO DE BAIXAR
      No computador e no Android o áudio vai direto para a pasta de downloads.
@@ -649,21 +640,21 @@ window.CONTEUDO = {
      ------------------------------------------------------------------------ */
   voz: {
     // O nome da fita dentro da bolsa e o título no alto do cartão.
-    titulo: 'A minha voz',
+    titulo: 'Minha voz',
 
     // Uma frase curta embaixo do título (opcional; vazia, some sem buraco).
-    frase: '',
+    frase: 'Pra quando bater saudade e você quiser me ouvir de pertinho.',
 
     // Os áudios, na ordem em que aparecem. Pode ter mais ou menos de três.
     itens: [
-      { titulo: '[nome do primeiro áudio]', arquivo: '' },
-      { titulo: '[nome do segundo áudio]', arquivo: '' },
-      { titulo: '[nome do terceiro áudio]', arquivo: '' },
+      { titulo: 'Minha voz · 01', arquivo: '' },
+      { titulo: 'Minha voz · 02', arquivo: '' },
+      { titulo: 'Minha voz · 03', arquivo: '' },
     ],
 
     // O que aparece no lugar de um áudio que ainda não tem arquivo.
     // {n} vira o número dele (1, 2, 3).
-    vazio: '[áudio {n} vem aqui]',
+    vazio: 'Em breve',
 
     // Nomes lidos em voz alta por leitores de tela, e o aviso de um áudio que
     // não abriu (esse aparece escrito).
@@ -733,32 +724,15 @@ window.CONTEUDO = {
   },
 
   /* --------------------------------------------------------------------------
-     AS CARTAS DO CHÃO (os vídeos dos amigos e "Nossos momentos")
-     Quando ela chega perto de você, há cartas no chão. As dos amigos NÃO têm
-     nome: ela toca numa, o vídeo toca, e só quando ela fecha o NOME de quem
-     gravou aparece escrito à mão na carta. Cada carta aberta vai para a bolsa.
-     Depois da primeira carta aberta aparece, discreto, o botão de seguir em
-     frente; quando ela já abriu todas, ele ganha destaque.
-
-     A ordem das cartas é a ordem desta lista. A última, "Nossos momentos", é
-     diferente: é maior, já cai com o nome escrito (e ele fica lá o tempo
-     todo), mas só abre depois que ela viu todas as outras; até lá fica
-     amarrada com um laço do fio. Ela guarda os áudios com a sua voz (veja
-     "A SUA VOZ", mais acima).
-     (Essa carta se chamava Surpresinha. Por dentro o bloco dela continua com
-     o nome antigo, "surpresinha", e o texto de exemplo é "vazioSurpresinha":
-     não troque esses dois nomes. O nome que ela lê é o campo "nome".)
-
-     ENQUANTO O VÍDEO NÃO CHEGA
-     Carta com video: '' aparece do mesmo jeito e abre um cartão com o texto
-     do campo "vazio" aqui embaixo ("[vídeo de Sariel vem aqui]"), para você
-     ver tudo funcionando. Para uma carta NÃO aparecer, apague o bloco dela.
+     AS QUATRO CARTAS
+     O recado vem primeiro. Ela pode abrir os três vídeos e a sua voz
+     em qualquer ordem. Sem arquivo, a carta mostra o aviso de espera.
 
      COMO COLOCAR UM VÍDEO
      1. Ponha o arquivo na pasta assets/videos/ (crie a pasta se não existir).
-        Use nomes simples, sem espaço nem acento: assets/videos/sariel.mp4
+        Use nomes simples, sem espaço nem acento: assets/videos/ana.mp4
      2. Escreva o caminho no campo video da pessoa:
-        video: 'assets/videos/sariel.mp4'
+        video: 'assets/videos/ana.mp4'
 
      FORMATO DO VÍDEO
      - MP4 (vídeo H.264 e som AAC). É o que o iPhone grava quando a câmera está
@@ -774,7 +748,7 @@ window.CONTEUDO = {
        exportando em MP4, 720p.
      - Pelo computador, com o HandBrake (grátis): predefinição "Fast 720p30".
      - Pelo computador, com o ffmpeg (uma linha só no terminal):
-         ffmpeg -i original.mov -vf "scale=w=1280:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2" -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart assets/videos/sariel.mp4
+         ffmpeg -i original.mov -vf "scale=w=1280:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2" -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart assets/videos/ana.mp4
        Serve para vídeo em pé e deitado: o lado maior fica com no máximo
        1280 px. O "+faststart" faz o vídeo começar antes de baixar inteiro.
 
@@ -782,81 +756,24 @@ window.CONTEUDO = {
      mostra só o nome e conta como vista: nada trava.
      ------------------------------------------------------------------------ */
   cartasChao: {
-    // Frase que aparece no alto quando ela chega (opcional; '' = sem frase).
-    frase: '[Algumas pessoas também queriam te dizer uma coisa.]',
-
-    // Texto do botão de seguir em frente.
+    frase: 'Larissa, algumas pessoas também gostariam de dizer algo.',
+    titulo: 'Para Larissa',
     seguir: 'Seguir em frente',
-
-    // O cartão que abre quando a carta ainda não tem vídeo (ou a "Nossos
-    // momentos" ainda não tem nada). {nome} é trocado pelo nome da carta.
-    vazio: '[vídeo de {nome} vem aqui]',
-    vazioSurpresinha: '[os nossos momentos vêm aqui]',
-
-    // Nomes lidos em voz alta por leitores de tela (não aparecem escritos).
-    rotulos: {
-      // {n} é trocado pelo número da carta (ela ainda não sabe de quem é).
-      // A última, "Nossos momentos", é lida pelo nome desde o começo.
-      carta: 'Carta {n}',
-      fechar: 'Fechar',
-      anterior: 'Anterior',
-      proxima: 'Próxima',
-    },
-
-    // As cartas dos amigos, na ordem.
-    //   nome:  quem gravou; aparece escrito à mão na carta DEPOIS que ela abre
-    //   video: o .mp4 dentro de assets/videos/ ('' = ainda não chegou)
-    //   capa:  imagem opcional mostrada enquanto o vídeo carrega ('' se não tiver)
+    vazio: 'Um vídeo pra você está a caminho.',
+    rotulos: { fechar: 'Fechar', baixar: 'Baixar vídeo' },
+    // Preencha video com assets/videos/ana.mp4, tuctuc.mp4 ou pocoyoh.mp4.
     itens: [
-      { nome: 'Sariel', video: '', capa: '' },
-      { nome: 'Ana', video: '', capa: '' },
-      { nome: 'Mirai', video: '', capa: '' },
-      { nome: 'Alpha', video: '', capa: '' },
+      {
+        nome: 'Ana', video: 'assets/videos/ana.mp4', janela: true,
+        foto: { src: 'assets/images/ana-larissa.jpeg', alt: 'Ana e Larissa juntas', segundos: 65 },
+      },
+      { nome: 'Tuctuc', audio: 'assets/audio/tuctuc.m4a', capa: 'assets/images/tuctuc.png',
+        // Intensidade a cada 50 ms para navegadores sem Web Audio.
+        niveis: 'CCcnRUNbamxv////////w87//////////12tzP//68nlzfv/vSEUfO//zhMwWRMMuv8kICn/qJ6IeHkiEoP//+ZnNSgw/+4hhVAdJiwgHA8F////Iv///zs78//////dXmijdoSgl7WRtbWA//+xJBoUCwQE/v///+lNzf///5OYdBALPeO+eZ+dUBwIAwTi9P///////zdmpn3VujV0gHdifzIUCv//87SDVFmfr+774P/XxZhcCgcHBwUEBAQEvf/////Mxv/J//+XRf///7JkaXGMfT8jmqP//5f//zsr//9LomAaDV03///////wVg0ICAYEBgkJBAO0///0////0P//qr/Hzf//sv///2JYHxdRlDgOBfj///8tEgjX/0eb//9oIIqRxvdu0aje/6VleGZQjxUEBKeqq5I6DhsSDgj/m///s////5b////y/+a0ZXkp4a2I0f9gD6v///////////9kDwYEBgQEBASjtP//////yhQMCQUDBBcy///////////////////pkmD/////fKDUtnWNYhIfqNOpYXwg/3shZDy5per/YxQJXLj/02jy//96DQUEAwQEBQMEBAMDAwMCAwMDAkj/////sH+lidrX//9KFRK/mzUOUrFV//80TKJgpVIb//09F2P/1ZpTFg8KCQcGCBH////7UR68mMb/6XD8////sS5bKg4Gwf///+LnsHWXjWk4DG+bwflJIQ4NCwoHCr3/wf//Nrz//8v/hDrw////////wP//719o89xRqP9iFgeT/9/Wihi7/+nJerj2/////8zBsPP//+H//////395lyhOWN7///tuJhWAYsb//+69wzES5/9SDwcGBQYEBAQECP//////Th0LBwQDUf9MFnT////////ALxUJBHH//////////3GhfMSzSRgKgP/////ZOJyk//P//////6BGe49dHAkIkf///3wiPGN5gYRw//+hvv/y//9y/////8E0WzgKilWK2JjNq0c+Og1UmP//TCtVEy2xdcf/uGyRdsb/sKNViqKHMhwHD4o1DQkFBf////9iXv//eFZE//+lLAtx/////+ipJhILBQMH6e3//57/cf//tY7/iOb/Wx1F//+ZVjxbsf////+iGx+PRDj/qv/kN7RaGlP//5omQ8f/9tm8dzMLBQVSq////54VDAUEBAUC',
+      },
       { nome: 'Pocoyoh', video: '', capa: '' },
-      { nome: 'Nup', video: '', capa: '' },
     ],
-
-    // A última carta do chão, "Nossos momentos" (o bloco continua se chamando
-    // "surpresinha", o nome antigo dela: não troque). Abre os seus áudios (a
-    // seção "A SUA VOZ", lá em cima). Se você puser fotos e vídeos em
-    // "midias", eles passam antes dos áudios.
-    //   nome: aparece escrito à mão na carta desde que ela cai, o tempo todo,
-    //         e também na bolsa. Funciona melhor curto (duas ou três
-    //         palavras); nome comprido fica com a letra menor.
-    //         Para tirar esta carta, deixe o nome vazio ('').
-    surpresinha: {
-      nome: 'Nossos momentos',
-
-      // O que você escreve para ela nesta carta. Aparece escrito à mão quando
-      // ela abre, antes dos áudios. Uma linha em branco começa outro parágrafo.
-      // Deixe `` (vazio) para a carta não ter texto.
-      texto: `Oi, gatinha... deixei aqui para escrever um pouquinho sobre vc
-
-Não sei por onde começar
-
-Você é complexa tipo a sinfonia de Beethoven
-linda como a abertura de Nanatsu no Taizai
-mas me apaixono por você todo dia como o encontro de Taki e Mitsuha em Your Name
-
-Intensa como o amor de Hardin e Tessa em After
-viciante como undressed, que mesmo depois de acabar continua ecoando na minha cabeça
-inesquecível como uma história que nunca chegou a ter um fim, igual we never dated
-e tão cheia de surpresas quanto os corredores de Poppy Playtime, onde cada cantinho esconde algo novo para descobrir
-
-Você é como uma cena de Your Name, daquelas que fazem a gente acreditar que algumas pessoas estão destinadas a se encontrar.
-
-E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de você, mas, se depender de mim, vou continuar descobrindo novas formas de me apaixonar por cada detalhe seu.`,
-
-      // As fotos e os vídeos, na ordem em que aparecem. Fotos em
-      // assets/images/, vídeos em assets/videos/. Exemplos de linhas prontas:
-      //
-      //   { foto: 'assets/images/nos-1.webp', legenda: '[O dia em que...]' },
-      //   { video: 'assets/videos/nos-1.mp4', legenda: '' },
-      //
-      // "legenda" é opcional (pode ficar '' ou nem existir).
-      midias: [
-      ],
-    },
+    surpresinha: { nome: 'Minha voz' }, // As faixas ficam em voz.itens.
   },
 
   /* --------------------------------------------------------------------------
@@ -1101,7 +1018,7 @@ E talvez eu nunca encontre palavras suficientes para explicar o quanto gosto de 
       poppy: 'A carta do jogo',
       yourname: 'A carta do filme',
       mao: 'A mão e o fio',
-      cartas: 'As cartas dos amigos',
+      cartas: 'As quatro cartas',
       encontro: 'O encontro',
       final: 'A última carta',
     },
