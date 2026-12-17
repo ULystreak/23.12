@@ -771,7 +771,7 @@ window.CONTEUDO = {
         // Intensidade a cada 50 ms para navegadores sem Web Audio.
         niveis: 'CCcnRUNbamxv////////w87//////////12tzP//68nlzfv/vSEUfO//zhMwWRMMuv8kICn/qJ6IeHkiEoP//+ZnNSgw/+4hhVAdJiwgHA8F////Iv///zs78//////dXmijdoSgl7WRtbWA//+xJBoUCwQE/v///+lNzf///5OYdBALPeO+eZ+dUBwIAwTi9P///////zdmpn3VujV0gHdifzIUCv//87SDVFmfr+774P/XxZhcCgcHBwUEBAQEvf/////Mxv/J//+XRf///7JkaXGMfT8jmqP//5f//zsr//9LomAaDV03///////wVg0ICAYEBgkJBAO0///0////0P//qr/Hzf//sv///2JYHxdRlDgOBfj///8tEgjX/0eb//9oIIqRxvdu0aje/6VleGZQjxUEBKeqq5I6DhsSDgj/m///s////5b////y/+a0ZXkp4a2I0f9gD6v///////////9kDwYEBgQEBASjtP//////yhQMCQUDBBcy///////////////////pkmD/////fKDUtnWNYhIfqNOpYXwg/3shZDy5per/YxQJXLj/02jy//96DQUEAwQEBQMEBAMDAwMCAwMDAkj/////sH+lidrX//9KFRK/mzUOUrFV//80TKJgpVIb//09F2P/1ZpTFg8KCQcGCBH////7UR68mMb/6XD8////sS5bKg4Gwf///+LnsHWXjWk4DG+bwflJIQ4NCwoHCr3/wf//Nrz//8v/hDrw////////wP//719o89xRqP9iFgeT/9/Wihi7/+nJerj2/////8zBsPP//+H//////395lyhOWN7///tuJhWAYsb//+69wzES5/9SDwcGBQYEBAQECP//////Th0LBwQDUf9MFnT////////ALxUJBHH//////////3GhfMSzSRgKgP/////ZOJyk//P//////6BGe49dHAkIkf///3wiPGN5gYRw//+hvv/y//9y/////8E0WzgKilWK2JjNq0c+Og1UmP//TCtVEy2xdcf/uGyRdsb/sKNViqKHMhwHD4o1DQkFBf////9iXv//eFZE//+lLAtx/////+ipJhILBQMH6e3//57/cf//tY7/iOb/Wx1F//+ZVjxbsf////+iGx+PRDj/qv/kN7RaGlP//5omQ8f/9tm8dzMLBQVSq////54VDAUEBAUC',
       },
-      { nome: 'Pocoyoh', video: '', capa: '' },
+      { nome: 'Pocoyoh', video: 'assets/videos/pocoyoh.mp4', capa: '' },
     ],
     surpresinha: { nome: 'Minha voz' }, // As faixas ficam em voz.itens.
   },
