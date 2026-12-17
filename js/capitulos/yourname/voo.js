@@ -239,7 +239,7 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
   tela.className = 'yn-tela';
   tela.setAttribute('aria-hidden', 'true');
   const renderer = new T.WebGLRenderer({
-    canvas: tela, antialias: amb.nivel !== 'baixo' && !amb.toque, alpha: false, stencil: false, powerPreference: 'high-performance',
+    canvas: tela, antialias: amb.nivel !== 'baixo' && !amb.toque && !amb.rasterCPU, alpha: false, stencil: false, powerPreference: 'high-performance',
   });
   renderer.setClearColor(0x0b1026, 1);
   let dpr = Math.min(window.devicePixelRatio || 1, amb.toque ? 1.5 : 2, amb.dprMax || 2);
@@ -945,6 +945,11 @@ export function criarVoo(T, { fundo, amb = {}, S, sFim, sDiv, sNo = null }) {
     W = Math.max(1, Math.round(w));
     H = Math.max(1, Math.round(h));
     aspecto = W / H;
+    if (amb.rasterCPU) {
+      dpr = Math.min(1, Math.sqrt(370000 / (W * H)));
+      U.uDpr.value = dpr;
+      renderer.setPixelRatio(dpr);
+    }
     renderer.setSize(W, H, false);
     for (const c of [cam, base]) {
       c.aspect = aspecto;

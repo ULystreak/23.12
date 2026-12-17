@@ -658,7 +658,7 @@ export function criarPetalas(mundo, amb = mundo.amb) {
 
   /* ---- geometria base ---- */
   // Os segmentos dão a curva da concha; ficam os do nível do início.
-  const base = amb?.nivel === 'baixo'
+  const base = amb?.rasterCPU || amb?.nivel === 'baixo'
     ? new THREE.PlaneGeometry(1, 1, 4, 5)
     : new THREE.PlaneGeometry(1, 1, 6, 7);
 
@@ -747,6 +747,8 @@ export function criarPetalas(mundo, amb = mundo.amb) {
     return new THREE.ShaderMaterial({
       vertexShader: VERTICE,
       fragmentShader: FRAGMENTO,
+      // Uma única superfície por pétala, sem volume interno para ordenar.
+      forceSinglePass: true,
       defines: { [variante]: '' },
       uniforms: { ...comuns, ...uniformes },
       transparent: true,

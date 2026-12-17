@@ -717,10 +717,12 @@ export const capitulo = {
     // Um quadro do voo. Parada, a câmera só balança (a deriva, as nuvens e as estrelas
     // são do céu, no canvas): o HTML não é tocado e nenhum layout é lido.
     const desenhar = ritmoDeQuadros();
+    const ler = ritmoDeQuadros(30, 2);
     function laco(agora) {
       if (!vivo) return;
       id = requestAnimationFrame(laco);
-      if (!desenhar(agora)) return;
+      const emLeitura = amb.rasterCPU && !viagem && !saida.fase;
+      if (!(emLeitura ? ler : desenhar)(agora)) return;
       const dt = ultimoT ? Math.min(0.1, (agora - ultimoT) / 1000) : 0.016;
       ultimoT = agora;
       relogio += dt;

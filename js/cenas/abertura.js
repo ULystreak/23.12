@@ -39,8 +39,6 @@ function acenderPalavras(frase, amb) {
   const gsap = window.gsap;
   const palavras = frase._pedacos?.palavras || [];
   if (!gsap || !palavras.length) return;
-  // Em renderização por software, a sombra fica fixa durante a subida.
-  if (amb?.software) return;
   gsap.set(palavras, { textShadow: HALO });
   if (amb?.reduzido) return;
   const raiz = getComputedStyle(document.documentElement);
@@ -75,7 +73,7 @@ function levarPeloVento(frase, amb) {
   }
   const stagger = { each: 0.11, from: 'end' };
   const fade = { autoAlpha: 0, duration: 1.15, stagger, ease: 'power1.in' };
-  if (!amb?.software && amb?.nivel !== 'baixo') fade.filter = 'blur(9px)';
+  if (amb?.nivel !== 'baixo') fade.filter = 'blur(9px)';
   const tl = gsap.timeline()
     .to(palavras, {
       x: (i) => `${2.1 + (i % 3) * 0.45}em`,

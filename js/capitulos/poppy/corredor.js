@@ -81,7 +81,7 @@ function montarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cena
   canvas.setAttribute('aria-hidden', 'true');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: !amb.toque, alpha: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !amb.toque && !amb.rasterCPU, alpha: false, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
@@ -506,6 +506,10 @@ function montarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cena
   function medir() {
     largura = Math.max(1, recipiente.clientWidth);
     altura = Math.max(1, recipiente.clientHeight);
+    if (amb.rasterCPU) {
+      dpr = Math.min(dprTeto, Math.sqrt(370000 / (largura * altura)));
+      renderer.setPixelRatio(dpr);
+    }
     renderer.setSize(largura, altura, false);
     camera.aspect = largura / altura;
     camera.fov = camera.aspect < 1 ? 70 : 56;
@@ -524,7 +528,7 @@ function montarCorredor({ THREE, recipiente, amb = {}, n, desvios, olhares, cena
   // página a 30 quadros para poupar bateria (ritmo certinho de ~33 ms, quase nenhum quadro
   // mais curto): aí baixar a resolução só borraria a imagem à toa, então trava sem mexer.
   const vigia = {
-    ligado: false, travado: dprTeto <= dprPiso, pular: 0, soma: 0, n: 0, ultimo: 0,
+    ligado: false, travado: amb.rasterCPU || dprTeto <= dprPiso, pular: 0, soma: 0, n: 0, ultimo: 0,
     lentas: 0, base: Infinity, provando: false, janelas: 0, somaProva: 0, dprAntes: dprTeto,
     curtos: 0, curtosLentas: 0,
   };

@@ -123,7 +123,7 @@ function animarEntrada(elemento, pedacos, { duracao, intervalo, atraso, subida, 
   }
   const de = { autoAlpha: 0, y: subida };
   const para = { autoAlpha: 1, y: 0, duration: duracao, stagger: intervalo, delay: atraso, ease: curva || curvas.branco.entrar };
-  if (usaDesfoque() && !(amb.software && elemento.classList.contains('frase-abertura'))) {
+  if (usaDesfoque()) {
     de.filter = 'blur(10px)';
     para.filter = 'blur(0px)';
     // Texto parado com filter custa composição à toa.

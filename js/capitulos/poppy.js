@@ -733,10 +733,12 @@ export const capitulo = {
     let parado = false;
 
     const desenhar = ritmoDeQuadros();
+    const ler = ritmoDeQuadros(30, 2);
     function quadro(instante) {
       quadroId = requestAnimationFrame(quadro);
       if (parado || !vivo) return;
-      if (!desenhar(instante)) return;
+      const emLeitura = amb.rasterCPU && !viagem && !saida.fase;
+      if (!(emLeitura ? ler : desenhar)(instante)) return;
       const passou = anterior ? Math.max(0, (instante - anterior) / 1000) : 0;
       anterior = instante;
       const dt = Math.min(0.05, passou);

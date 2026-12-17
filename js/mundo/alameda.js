@@ -627,7 +627,7 @@ function geometriaDeCartoes(THREE, o) {
  * Os pontos dos galhos viram nós de flor; os cartões da copa se espalham
  * pelos nós conforme o peso.
  */
-function gerarCerejeira(THREE, s, nCartoes) {
+function gerarCerejeira(THREE, s, nCartoes, compacto) {
   const r = semente(s);
   const U = (a, b) => a + (b - a) * r();
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -661,8 +661,8 @@ function gerarCerejeira(THREE, s, nCartoes) {
     }
     if (lados) {
       const ao = pts.map((p) => clamp(0.45 + p.y * 0.08));
-      const sv = suavizar(THREE, pts, [raios, flexs, ao], 3);
-      tubo(THREE, sv.pontos, sv.listas[0], lados, sv.listas[1], sv.listas[2], tubos, nivel === 1 ? 0.07 : 0.03, r() * 6.28);
+      const sv = suavizar(THREE, pts, [raios, flexs, ao], compacto ? 1 : 3);
+      tubo(THREE, sv.pontos, sv.listas[0], compacto ? lados - 2 : lados, sv.listas[1], sv.listas[2], tubos, nivel === 1 ? 0.07 : 0.03, r() * 6.28);
     }
     const curto = nivel === 1 && comp < 2.2;
     for (let i = 1; i <= segs; i++) {
@@ -1109,6 +1109,8 @@ vec3 luzQuente(vec3 p) {
   dirQuente = vec3(0.0, -0.001, 0.0);
 #endif
   if (uLanternas < 0.001 && uPassoLuz < 0.001) return vec3(0.0);
+  // Nenhuma das seis fontes pode estar acesa além desta distância.
+  if (camA.z - p.z > max(uLanternas * 62.0, uPassoLuz) + ${ESP_FIEIRA.toFixed(3)}) return vec3(0.0);
   float soma = 0.0;
   // As baixas: as duas vizinhas de cada lado.
   for (int i = 0; i < 2; i++) {
@@ -1757,7 +1759,7 @@ export function criarAlameda(mundo, atlas) {
   const densBase = () => (nivelAtual === 'baixo' ? 0.05 : 0.043);
   // No toque a GPU é o limite: as copas do médio e do baixo levam menos
   // cartões, e o uEscala os faz crescer para cobrir o mesmo volume.
-  const cartoesNivel = amb?.toque ? { ...CARTOES, medio: 650, baixo: 420 } : CARTOES;
+  const cartoesNivel = amb.rasterCPU ? { alto: 420, medio: 380, baixo: 330 } : amb?.toque ? { ...CARTOES, medio: 650, baixo: 420 } : CARTOES;
 
   let densHora = 1;
   let surgido = false;
@@ -1873,7 +1875,7 @@ export function criarAlameda(mundo, atlas) {
   // coberta não paga o shader), céu 3 (só o que sobrou), pétalas 4, halos 5;
   // o cometa, transparente, −5.
   const variantes = Array.from({ length: VARIANTES }, (_, v) => {
-    const arvore = gerarCerejeira(THREE, 101 + 37 * v, CARTOES.alto);
+    const arvore = gerarCerejeira(THREE, 101 + 37 * v, CARTOES.alto, amb.rasterCPU);
     return { tronco: malha(arvore.tronco, matTronco, MAX_ARVORES, 0), copa: malha(arvore.copa, matCopa, MAX_ARVORES, 1), n: 0 };
   });
   const salgueiro = gerarSalgueiro(THREE, 211);
@@ -1926,6 +1928,8 @@ export function criarAlameda(mundo, atlas) {
   ceu.renderOrder = 3;
   ceu.frustumCulled = false;
   grupo.add(ceu);
+
+  const passe = amb.rasterCPU ? criarPasseAlameda(mundo, grupo) : null;
 
   // Pétalas no ar: um ponto fixo no mundo por pétala, dentro de uma caixa que
   // segue a câmera. O nível só muda quantas são desenhadas.
@@ -2369,6 +2373,8 @@ export function criarAlameda(mundo, atlas) {
 
   return {
     grupo,
+    prepararFundo: passe?.desenhar,
+    invalidarFundo: passe?.invalidar,
     pronta,
     surgir,
     apagar,
@@ -2379,4 +2385,63 @@ export function criarAlameda(mundo, atlas) {
     uniformes: comuns,
     centro: (z) => centroCaminho(z - derivaAtual),
   };
+}
+
+// No WARP, separar a paisagem do primeiro plano. Cada atualização grava cor
+// e profundidade juntas. As pétalas, cartas e meteoros continuam a cada quadro.
+function criarPasseAlameda({ THREE, renderer, camera, tamanho }, grupo) {
+  const alvo = new THREE.WebGLRenderTarget(1, 1, {
+    depthTexture: new THREE.DepthTexture(1, 1),
+  });
+  const material = new THREE.ShaderMaterial({
+    uniforms: { imagem: { value: alvo.texture }, profundidade: { value: alvo.depthTexture } },
+    vertexShader: `
+      varying vec2 coord;
+      void main() {
+        coord = uv;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D imagem;
+      uniform sampler2D profundidade;
+      varying vec2 coord;
+      void main() {
+        gl_FragColor = texture2D(imagem, coord);
+        gl_FragDepth = texture2D(profundidade, coord).x;
+      }`,
+    depthFunc: THREE.AlwaysDepth,
+  });
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  tela.frustumCulled = false;
+  tela.renderOrder = -100;
+  for (const parte of grupo.children) parte.layers.set(1);
+  grupo.add(tela);
+
+  let ultimo = -Infinity;
+  let anteriorZ = 0;
+  function invalidar() { ultimo = -Infinity; }
+  function desenhar(tempo, z, repouso) {
+    if (!grupo.visible) return;
+    const escala = Math.min(tamanho.dpr, Math.sqrt(290000 / (tamanho.largura * tamanho.altura)));
+    const w = Math.round(tamanho.largura * escala);
+    const h = Math.round(tamanho.altura * escala);
+    const andando = Math.abs(z - anteriorZ) > .005;
+    if (w !== alvo.width || h !== alvo.height) {
+      alvo.setSize(w, h);
+    } else if (tempo - ultimo < (andando ? .029 : repouso ? .095 : .061)) return;
+    const mascara = camera.layers.mask;
+    const destino = renderer.getRenderTarget();
+    try {
+      camera.layers.set(1);
+      camera.updateWorldMatrix(true, false);
+      renderer.setRenderTarget(alvo);
+      renderer.render(grupo, camera);
+      ultimo = tempo;
+      anteriorZ = z;
+    } finally {
+      renderer.setRenderTarget(destino);
+      camera.layers.mask = mascara;
+    }
+  }
+  return { desenhar, invalidar };
 }

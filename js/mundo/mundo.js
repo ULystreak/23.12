@@ -172,8 +172,7 @@ export function criarPonteiro(amb) {
 
 async function cairParaLeve(opcoes, fundo) {
   opcoes.amb.webgl = false;
-  opcoes.amb.software = true;
-  document.documentElement.classList.add('sem-webgl', 'render-software');
+  document.documentElement.classList.add('sem-webgl');
   const { criarMundoLeve } = await import('./leve.js');
   return criarMundoLeve({ ...opcoes, fundo });
 }
@@ -216,14 +215,8 @@ export async function criarMundo(opcoes) {
   // Identifica o dispositivo real antes de criar árvores ou compilar shaders.
   const gpu = nomeDaGpu(renderer);
   const ocultoNoWindows = navigator.platform === 'Win32' && (!gpu || /^(WebKit WebGL|WebGL|ANGLE)$/i.test(gpu));
-  if ((ocultoNoWindows || /Microsoft Basic Render Driver|\bWARP\b|SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gpu))
-      && amb.params.get('webgl') !== '1') {
-    renderer.dispose();
-    renderer.forceContextLoss();
-    const mundo = await leve();
-    mundo.gpu = gpu;
-    return mundo;
-  }
+  // Mesmo com rasterização por CPU, preservar o mundo WebGL e suas animações.
+  amb.rasterCPU = ocultoNoWindows || /Microsoft Basic Render Driver|\bWARP\b|SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gpu);
   renderer.setClearColor(COR_DA_NOITE, 1);
 
   const gsap = window.gsap;
@@ -285,7 +278,7 @@ export async function criarMundo(opcoes) {
     const largura = Math.max(1, Math.round(canvas.clientWidth || innerWidth));
     const altura = Math.max(1, Math.round(canvas.clientHeight || innerHeight));
     // Limita só o buffer 3D em monitores grandes. A interface fica nativa.
-    const teto = Math.sqrt(2100000 / (largura * altura));
+    const teto = Math.sqrt((amb.rasterCPU ? 940000 : 2100000) / (largura * altura));
     const dpr = Math.min(window.devicePixelRatio || 1, dprAtual, teto);
     if (!forcar && largura === tamanho.largura && altura === tamanho.altura && dpr === tamanho.dpr) return;
     tamanho.largura = largura;
@@ -309,6 +302,7 @@ export async function criarMundo(opcoes) {
     // dentro do laço) nem para o debounce.
     if (contextoPerdido) return;
     try {
+      alameda?.prepararFundo?.(tempo, rig.position.z);
       renderer.render(cena, camera);
     } catch (erro) {
       avisarFalha(erro);
@@ -473,7 +467,8 @@ export async function criarMundo(opcoes) {
   function laco() {
     const agora = performance.now();
     // A espera é intencional. Não deixar o medidor confundi-la com GPU lenta.
-    const repouso = esperas.has(raiz.dataset.etapa) && agora >= ativoAte;
+    const lendo = amb.rasterCPU && (raiz.dataset.etapa === 'lendo' || raiz.classList.contains('relendo'));
+    const repouso = lendo || (esperas.has(raiz.dataset.etapa) && agora >= ativoAte);
     if (repouso !== emEspera) {
       emEspera = repouso;
       reiniciarMedidor(agora, CARENCIA_MS);
@@ -500,6 +495,7 @@ export async function criarMundo(opcoes) {
       avisarFalha(erro);
     }
     try {
+      alameda?.prepararFundo?.(tempo, rig.position.z, repouso);
       renderer.render(cena, camera);
     } catch (erro) {
       avisarFalha(erro);
@@ -705,6 +701,7 @@ export async function criarMundo(opcoes) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextoPerdido = false;
+    alameda?.invalidarFundo?.();
     aplicarTamanho(true);
     atualizarLaco();
   });
