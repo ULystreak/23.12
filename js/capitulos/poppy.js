@@ -31,7 +31,7 @@
    botões dos passos).
    ========================================================================== */
 
-import { carregarImagem, clamp, el, espera, lerp, svg } from '../nucleo/util.js';
+import { ritmoDeQuadros, carregarImagem, clamp, el, espera, lerp, svg } from '../nucleo/util.js';
 import { criarCorredor, D, DF, OLHO } from './poppy/corredor.js';
 
 const PRAZO_IMAGENS = 7000;
@@ -732,9 +732,11 @@ export const capitulo = {
     let anterior = 0;
     let parado = false;
 
+    const desenhar = ritmoDeQuadros();
     function quadro(instante) {
       quadroId = requestAnimationFrame(quadro);
       if (parado || !vivo) return;
+      if (!desenhar(instante)) return;
       const passou = anterior ? Math.max(0, (instante - anterior) / 1000) : 0;
       anterior = instante;
       const dt = Math.min(0.05, passou);

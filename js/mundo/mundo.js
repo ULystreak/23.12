@@ -17,7 +17,7 @@
    quando ela começa ou acaba.
    ========================================================================== */
 
-import { clamp, lerp, suave, amortecer, debounce } from '../nucleo/util.js';
+import { clamp, lerp, suave, amortecer, debounce, ritmoDeQuadros } from '../nucleo/util.js';
 import { baixarNivel } from '../nucleo/ambiente.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { criarPetalas } from './petalas.js';
@@ -172,7 +172,8 @@ export function criarPonteiro(amb) {
 
 async function cairParaLeve(opcoes, fundo) {
   opcoes.amb.webgl = false;
-  document.documentElement.classList.add('sem-webgl');
+  opcoes.amb.software = true;
+  document.documentElement.classList.add('sem-webgl', 'render-software');
   const { criarMundoLeve } = await import('./leve.js');
   return criarMundoLeve({ ...opcoes, fundo });
 }
@@ -201,15 +202,27 @@ export async function criarMundo(opcoes) {
     THREE = await import('../../lib/three.module.min.js');
     renderer = new THREE.WebGLRenderer({
       canvas,
-      // No toque o MSAA custa caro na GPU; a alameda lê o atributo e se adapta.
-      antialias: amb.nivel !== 'baixo' && !amb.toque,
+      // A alameda já suaviza os recortes no shader. Evita o MSAA de tela inteira.
+      antialias: !amb.toque && amb.forcado && amb.nivel === 'alto',
       alpha: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
   } catch (erro) {
     console.warn('[carta] o WebGL não abriu; o mundo vai leve', erro);
     return leve();
+  }
+  // O WARP do Brave aceita WebGL2 mesmo com failIfMajorPerformanceCaveat.
+  // Identifica o dispositivo real antes de criar árvores ou compilar shaders.
+  const gpu = nomeDaGpu(renderer);
+  const ocultoNoWindows = navigator.platform === 'Win32' && (!gpu || /^(WebKit WebGL|WebGL|ANGLE)$/i.test(gpu));
+  if ((ocultoNoWindows || /Microsoft Basic Render Driver|\bWARP\b|SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gpu))
+      && amb.params.get('webgl') !== '1') {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    const mundo = await leve();
+    mundo.gpu = gpu;
+    return mundo;
   }
   renderer.setClearColor(COR_DA_NOITE, 1);
 
@@ -271,7 +284,9 @@ export async function criarMundo(opcoes) {
   function aplicarTamanho(forcar = false) {
     const largura = Math.max(1, Math.round(canvas.clientWidth || innerWidth));
     const altura = Math.max(1, Math.round(canvas.clientHeight || innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, dprAtual);
+    // Limita só o buffer 3D em monitores grandes. A interface fica nativa.
+    const teto = Math.sqrt(2100000 / (largura * altura));
+    const dpr = Math.min(window.devicePixelRatio || 1, dprAtual, teto);
     if (!forcar && largura === tamanho.largura && altura === tamanho.altura && dpr === tamanho.dpr) return;
     tamanho.largura = largura;
     tamanho.altura = altura;
@@ -446,8 +461,24 @@ export async function criarMundo(opcoes) {
   // No ticker do GSAP: um rAF por quadro, e os tweens sempre andam antes do
   // render (some o quadro de atraso no 3D). O dt é tempo real: ?rapido acelera
   // as caminhadas e as horas, não o passo de base nem o balanço.
+  const esperas = new Set(['escolhendo', 'menu', 'carta-espera', 'mao-espera', 'fim', 'resposta', 'contador']);
+  let ativoAte = 0;
+  let emEspera = false;
+  const desenharEmEspera = ritmoDeQuadros(30, 3);
+  function interagir() { ativoAte = performance.now() + 1800; }
+  for (const evento of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(evento, interagir, { passive: true });
+  }
+
   function laco() {
     const agora = performance.now();
+    // A espera é intencional. Não deixar o medidor confundi-la com GPU lenta.
+    const repouso = esperas.has(raiz.dataset.etapa) && agora >= ativoAte;
+    if (repouso !== emEspera) {
+      emEspera = repouso;
+      reiniciarMedidor(agora, CARENCIA_MS);
+    }
+    if (repouso && !desenharEmEspera(agora)) return;
     const bruto = agora - ultimo;
     ultimo = agora;
     const dt = Math.min(Math.max(bruto, 0) / 1000, 0.05);
@@ -473,7 +504,7 @@ export async function criarMundo(opcoes) {
     } catch (erro) {
       avisarFalha(erro);
     }
-    medir(bruto, agora);
+    if (!repouso) medir(bruto, agora);
   }
 
   // Um erro que se repete a cada quadro viraria uma enxurrada no console.
@@ -488,6 +519,7 @@ export async function criarMundo(opcoes) {
     rodando = deve;
     if (deve) {
       ultimo = performance.now();
+      interagir();
       zAnterior = rig.position.z;
       reiniciarMedidor(ultimo, CARENCIA_MS);
       gsap.ticker.add(laco);
@@ -616,7 +648,7 @@ export async function criarMundo(opcoes) {
     camera,
     rig,
     canvas,
-    gpu: nomeDaGpu(renderer),
+    gpu,
     tamanho,
     ponteiro,
     passoBase,

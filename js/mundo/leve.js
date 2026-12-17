@@ -342,7 +342,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
 
   // Tela grande ganha mais pétalas (fartura) e pétalas maiores (porte).
   const area = (innerWidth * innerHeight) / (390 * 844);
-  const fartura = clamp(Math.sqrt(area), 1, 2) * (amb?.nivel === 'baixo' ? 0.7 : 1) * (reduzido ? 0.45 : 1);
+  const fartura = clamp(Math.sqrt(area), 1, amb?.software ? 1 : 2) * (amb?.nivel === 'baixo' ? 0.7 : 1) * (reduzido ? 0.45 : 1);
   const porte = clamp(Math.min(innerWidth, innerHeight) / 390, 1, 1.7);
   const calma = reduzido ? 2.3 : 1;
 
@@ -432,7 +432,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
   let luzLumes = '';
 
   function novosLumes() {
-    const n = Math.max(4, Math.round(LUMES.n * clamp(Math.sqrt(area), 1, 1.8) * (amb?.nivel === 'baixo' ? 0.7 : 1)));
+    const n = Math.max(4, Math.round(LUMES.n * clamp(Math.sqrt(area), 1, amb?.software ? 1 : 1.8) * (amb?.nivel === 'baixo' ? 0.7 : 1)));
     for (let k = 0; k < n; k++) {
       const perto = sorte() ** 0.8; // 0: longe, alto, pequeno e fraco
       const y = LUMES.alto[0] + perto * (LUMES.alto[1] - LUMES.alto[0]);
@@ -460,9 +460,10 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
   // dedo e volta devagar. No reduzido eles só respiram, parados.
   function moverLumes(dt, t) {
     const vivo = !reduzido && t < dedo.ate;
+    const largura = innerWidth, altura = innerHeight;
     for (const l of lumes) {
-      let x = l.x * innerWidth;
-      let y = l.y * innerHeight;
+      let x = l.x * largura;
+      let y = l.y * altura;
       if (!reduzido) {
         x += l.ax * (Math.sin(t * l.wx + l.f1) + 0.35 * Math.sin(t * l.wx * 2.3 + l.f2)) + balanco.x / 2;
         y += l.ay * (Math.sin(t * l.wy + l.f2) + 0.35 * Math.sin(t * l.wy * 1.7 + l.f1)) + balanco.y / 2;
@@ -776,7 +777,10 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
     ultimo = agora;
     tempo += dt;
     ponteiro.atualizar(dt);
-    if (!reduzido && dt > 0) {
+    // Na leitura, as pétalas e os lumes continuam. A foto só precisa
+    // mudar de escala enquanto a câmera se aproxima da carta.
+    const moverFoto = andando || rig.position.z !== zAnterior || !amb.software;
+    if (moverFoto && !reduzido && dt > 0) {
       // Passo de base: a caminhada acelera por cima dele, somada em quadratura.
       const caminhada = Math.min(4, Math.abs(rig.position.z - zAnterior) / dt);
       deriva += (Math.hypot(PASSO_BASE * passoBase.peso, caminhada) - caminhada) * dt;
@@ -791,7 +795,7 @@ export function criarMundoLeve({ amb, canvas, recipienteLeve, fundo = null }) {
         console.error('[carta] aoQuadro falhou', erro);
       }
     }
-    if (fundo?.ativo) {
+    if (fundo?.ativo && moverFoto) {
       fundo.atualizar({
         z: rig.position.z - deriva,
         roll: (balanco.rol * Math.PI) / 180,

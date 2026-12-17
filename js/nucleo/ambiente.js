@@ -7,7 +7,7 @@
 
    Parâmetros de teste no endereço:
      ?nivel=alto|medio|baixo   força a qualidade (e desliga a adaptação)
-     ?webgl=0                  versão leve, sem o mundo 3D
+     ?webgl=0 | =1             modo leve ou tentativa explícita de 3D
      ?reduzido=1 | =0          liga ou desliga o movimento reduzido
      ?rapido=N                 tudo N vezes mais rápido (0,1 a 60)
      ?mudo=1                   sem som (quem silencia é som.js)
@@ -44,8 +44,13 @@ export function detectarAmbiente() {
   const toque = (window.matchMedia?.('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
   const pedeReduzido = params.get('reduzido');
   const reduzido = pedeReduzido === '1' || (pedeReduzido !== '0' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  // criarMundo testa o contexto real e ativa o modo leve em caso de falha.
-  const webgl = params.get('webgl') !== '0' && !!window.WebGL2RenderingContext;
+  // No Brave para Windows, o WebGL pode rodar via WARP mesmo quando o
+  // navegador mascara o nome da placa. Não inicializar o driver nesse caso.
+  const windows = /Windows/i.test(ua) || navigator.platform === 'Win32';
+  const brave = !!navigator.brave || navigator.userAgentData?.brands?.some(b => b.brand === 'Brave');
+  const pedido = params.get('webgl');
+  const webgl = !!window.WebGL2RenderingContext && pedido !== '0'
+    && (pedido === '1' || !(windows && brave));
   const forcado = NIVEIS.includes(params.get('nivel'));
   const nivel = forcado ? params.get('nivel') : nivelPorHeuristica({ ios, android, toque, reduzido });
   const r = Number(params.get('rapido'));

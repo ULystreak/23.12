@@ -248,3 +248,15 @@ export function enderecoDaCena(cena, extra = {}, som = null) {
   }
   return `${location.pathname}?${params.toString()}`;
 }
+
+// Guarda a fração entre quadros para evitar cair a 45 fps em uma tela de 90 Hz.
+// Não acumula quadros durante uma pausa.
+export function ritmoDeQuadros(fps = 60, tolerancia = 1) {
+  const intervalo = 1000 / fps;
+  let proximo = 0;
+  return (agora) => {
+    if (agora + tolerancia < proximo) return false;
+    proximo = (agora - proximo >= intervalo ? agora : proximo) + intervalo;
+    return true;
+  };
+}

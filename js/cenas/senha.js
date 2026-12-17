@@ -19,7 +19,7 @@
    Não é segurança: o código está em content.js (senha.codigo). É um ritual.
    ========================================================================== */
 
-import { el, svg, espera, enderecoDaCena } from '../nucleo/util.js';
+import { ritmoDeQuadros, el, svg, espera, enderecoDaCena } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { aquecerAbertura } from './abertura.js';
 
@@ -478,7 +478,9 @@ function acenderLua(mensagem, lua) {
     return [lado * (largura/2+16) * resto,
       resto * (-subida + (subida+55)*u) + lado * 45 * Math.sin(2*Math.PI*u)];
   }
+  const desenhar = ritmoDeQuadros();
   function pintar(agora) {
+    if (!desenhar(agora)) { requestAnimationFrame(pintar); return; }
     const t = (agora-inicio)/1000;
     const idade = t-1.42;
     if (idade > 2.4 || mensagem.hidden || !tela.isConnected) {

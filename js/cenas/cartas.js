@@ -1,6 +1,6 @@
 import { volumeMensagem } from '../volume-mensagem.js';
 // Quatro cartas na alameda. A voz e os vídeos podem ser reabertos pela bolsa.
-import { el, espera, svg, clamp } from '../nucleo/util.js';
+import { el, espera, svg, clamp, ritmoDeQuadros } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { cartasDoChao, temEncontro } from '../nucleo/diretor.js?v=cartas-4';
 import { criarEle } from '../mundo/ele.js';
@@ -715,7 +715,12 @@ function criarVisor(ctx) {
 
       // O andamento: escala da linha e passo da conta, só transform.
       // Parado ou no fim, pinta a última posição e dorme até o próximo 'play'.
-      const pintar = () => {
+      const desenharControles = ritmoDeQuadros(30);
+      const pintar = (agora) => {
+        if (!video.paused && !video.ended && !fechando && !falhou && !desenharControles(agora)) {
+          quadroId = requestAnimationFrame(pintar);
+          return;
+        }
         quadroId = 0;
         atualizarTempo();
         animarVoz?.();

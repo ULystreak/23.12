@@ -65,6 +65,8 @@ async function iniciar() {
   if (!gsap) throw new Error('GSAP não carregou');
   if (conteudo.pagina?.titulo) document.title = conteudo.pagina.titulo;
 
+  // Evita renderizar a cena inteira a 120–240 Hz em telas rápidas.
+  gsap.ticker.fps(60);
   const amb = detectarAmbiente();
 
   // Lenis só com mouse: no iPhone nunca ligava e custava 19 KB e dois pedidos.
