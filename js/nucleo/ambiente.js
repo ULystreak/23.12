@@ -17,19 +17,6 @@ const NIVEIS = ['baixo', 'medio', 'alto'];
 // Regra 9 do contrato: DPR máximo 2 (1,5 no nível médio, 1 no baixo).
 const DPR_POR_NIVEL = { alto: 2, medio: 1.5, baixo: 1 };
 
-function temWebGL() {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return false;
-    // O iOS aceita poucos contextos vivos: o de teste é devolvido na hora.
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function nivelPorHeuristica({ ios, android, toque, reduzido }) {
   if (reduzido) return 'medio';
   const nucleos = navigator.hardwareConcurrency || 4;
@@ -57,7 +44,8 @@ export function detectarAmbiente() {
   const toque = (window.matchMedia?.('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
   const pedeReduzido = params.get('reduzido');
   const reduzido = pedeReduzido === '1' || (pedeReduzido !== '0' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  const webgl = params.get('webgl') === '0' ? false : temWebGL();
+  // criarMundo testa o contexto real e ativa o modo leve em caso de falha.
+  const webgl = params.get('webgl') !== '0' && !!window.WebGL2RenderingContext;
   const forcado = NIVEIS.includes(params.get('nivel'));
   const nivel = forcado ? params.get('nivel') : nivelPorHeuristica({ ios, android, toque, reduzido });
   const r = Number(params.get('rapido'));

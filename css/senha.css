@@ -28,21 +28,22 @@
   pointer-events: none;
   opacity: 0.8;
   transition: opacity 900ms linear;
-  background-image:
-    radial-gradient(circle at 8% 11%, rgba(244, 239, 230, 0.9) 0 0.8px, transparent 1.4px),
-    radial-gradient(circle at 21% 24%, rgba(246, 220, 166, 0.8) 0 0.7px, transparent 1.3px),
-    radial-gradient(circle at 33% 7%, rgba(244, 239, 230, 0.7) 0 0.6px, transparent 1.2px),
-    radial-gradient(circle at 47% 14%, rgba(244, 239, 230, 0.5) 0 0.6px, transparent 1.1px),
-    radial-gradient(circle at 64% 9%, rgba(244, 239, 230, 0.9) 0 0.9px, transparent 1.5px),
-    radial-gradient(circle at 79% 21%, rgba(244, 239, 230, 0.6) 0 0.6px, transparent 1.2px),
-    radial-gradient(circle at 91% 6%, rgba(246, 220, 166, 0.75) 0 0.8px, transparent 1.4px),
-    radial-gradient(circle at 94% 33%, rgba(244, 239, 230, 0.5) 0 0.6px, transparent 1.1px),
-    radial-gradient(circle at 5% 41%, rgba(244, 239, 230, 0.6) 0 0.7px, transparent 1.2px),
-    radial-gradient(circle at 87% 53%, rgba(244, 239, 230, 0.45) 0 0.6px, transparent 1.1px),
-    radial-gradient(circle at 11% 68%, rgba(244, 239, 230, 0.4) 0 0.6px, transparent 1.1px),
-    radial-gradient(circle at 93% 75%, rgba(246, 220, 166, 0.45) 0 0.7px, transparent 1.2px),
-    radial-gradient(circle at 26% 87%, rgba(244, 239, 230, 0.35) 0 0.6px, transparent 1.1px),
-    radial-gradient(circle at 71% 92%, rgba(244, 239, 230, 0.35) 0 0.6px, transparent 1.1px);
+  width: 1px; height: 1px; border-radius: 50%;
+  box-shadow:
+    8vw 11vh 0 0.3px rgba(244, 239, 230, 0.9),
+    21vw 24vh 0 0.2px rgba(246, 220, 166, 0.8),
+    33vw 7vh 0 0.1px rgba(244, 239, 230, 0.7),
+    47vw 14vh 0 0.1px rgba(244, 239, 230, 0.5),
+    64vw 9vh 0 0.4px rgba(244, 239, 230, 0.9),
+    79vw 21vh 0 0.1px rgba(244, 239, 230, 0.6),
+    91vw 6vh 0 0.3px rgba(246, 220, 166, 0.75),
+    94vw 33vh 0 0.1px rgba(244, 239, 230, 0.5),
+    5vw 41vh 0 0.2px rgba(244, 239, 230, 0.6),
+    87vw 53vh 0 0.1px rgba(244, 239, 230, 0.45),
+    11vw 68vh 0 0.1px rgba(244, 239, 230, 0.4),
+    93vw 75vh 0 0.2px rgba(246, 220, 166, 0.45),
+    26vw 87vh 0 0.1px rgba(244, 239, 230, 0.35),
+    71vw 92vh 0 0.1px rgba(244, 239, 230, 0.35);
 }
 #entrada[data-abrindo]::before { opacity: 0; }
 
@@ -569,10 +570,12 @@ html.reduzido .senha-traco { transform: none; }
   margin: auto;
   flex: none;
 }
+#entrada:has(.convite) { background: #020205; }
+#entrada:has(.convite)::before { display: none; }
 .convite h1 {
   font: 400 clamp(3rem,13vw,4.5rem)/1.27 Sacramento, var(--fonte-mao);
   color: var(--ouro-claro);
-  text-shadow: var(--brilho-ouro);
+  text-shadow: 0 0 4px #ffc46533;
 }
 .convite :is(h1,h2):focus { outline: none; }
 .convite-fio {
@@ -582,7 +585,6 @@ html.reduzido .senha-traco { transform: none; }
   stroke: var(--fio);
   stroke-width: 1.7;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 4px var(--fio-brilho));
   mask-image: linear-gradient(90deg,transparent,black 24% 76%,transparent);
 }
 .convite p {
@@ -617,7 +619,7 @@ html.reduzido .senha-traco { transform: none; }
   border-radius: 999px;
   color: var(--tinta);
   background: linear-gradient(155deg,var(--ouro-claro) 10%,var(--ouro) 85%);
-  box-shadow: inset 0 0 0 1px var(--ouro-claro), 0 3px 28px rgba(233,194,122,.16);
+  box-shadow: inset 0 0 0 1px var(--ouro-claro);
   letter-spacing: .05em;
   font-weight: 600;
 }
@@ -634,16 +636,15 @@ html.reduzido .senha-traco { transform: none; }
 .convite-partes button { margin-top: 12px; }
 .convite-ceu {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 38%, #24172a55, transparent 60%);
 }
 .convite-ceu i {
   position: absolute; width: 2px; height: 2px; border-radius: 50%;
-  background: #fff1d3; box-shadow: 0 0 6px #f1bb63; opacity: .55;
+  background: #fff1d3; opacity: .55;
 }
 .convite-ceu i:nth-child(3n) { width: 1px; height: 1px; background: #aaccff; }
 .convite-lua {
   width: clamp(83px,16vh,130px); margin: 0 auto clamp(15px,3vh,32px);
-  fill: #fff1c9; filter: drop-shadow(0 0 14px #ffb85165);
+  fill: #fff1c9; background: radial-gradient(circle, #ffb85140, transparent 53%);
 }
 .convite-estrela { transform-origin: 83px 29px; }
 .convite-luz {
@@ -658,6 +659,23 @@ html.reduzido .senha-traco { transform: none; }
 }
 .convite-viagem { max-width: 15em; margin-inline: auto; }
 .convite :is(button,a):active { opacity: .86; }
+.convite-mensagem { position: relative; }
+.convite-rastros {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  height: 400px; max-width: none; pointer-events: none;
+}
+@keyframes convite-luar {
+  from { opacity: 0; transform: scale(.22) rotate(-48deg); }
+  62% { opacity: 1; transform: scale(1.09) rotate(4deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes convite-escrever {
+  from { clip-path: inset(-20% 100% -20% -8%); }
+  to { clip-path: inset(-20% -8% -20% -8%); }
+}
+html:not(.reduzido) .convite-mensagem:not(.revista) .convite-lua {
+  animation: convite-luar 1.35s 1.34s cubic-bezier(.2,.65,.33,1) backwards;
+}
 @keyframes convite-aparecer { from { opacity: 0; transform: translateY(10px); } }
 @keyframes convite-acender { from { opacity: 0; } }
 @keyframes convite-desenho { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -670,14 +688,14 @@ html.reduzido .senha-traco { transform: none; }
   to { opacity: 1; transform: none; }
 }
   html:not(.reduzido) .convite { animation: convite-acender .45s ease-out; }
-  html:not(.reduzido) .convite-ceu i { animation-name: convite-cintilar; animation-duration: 3s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+  html:not(.reduzido) .convite-ceu i:nth-child(3n+1) { animation-name: convite-cintilar; animation-duration: 3s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
   html:not(.reduzido) .convite-estrela { animation: convite-pulsar 2.6s ease-in-out infinite; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) h1 { animation: convite-aparecer .86s .3s ease-out backwards; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-fio path { stroke-dasharray: 1; animation: convite-desenho 1.32s .72s ease-in-out backwards; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-viagem { animation: convite-aparecer .78s 1.38s ease-out backwards; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-pergunta { animation: convite-aparecer .72s 2.22s ease-out backwards; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-acoes { animation: convite-botoes .55s 2.95s ease-out backwards; }
-  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-iniciar::after { animation: convite-reflexo 1.28s 3.36s ease-in-out; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) h1 { animation: convite-escrever 1.65s 1.82s ease-in-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-fio path { stroke-dasharray: 1; animation: convite-desenho 1.55s 2.55s ease-in-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-viagem { animation: convite-aparecer .95s 3.48s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-pergunta { animation: convite-aparecer .86s 4.24s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-acoes { animation: convite-botoes .68s 4.95s ease-out backwards; }
+  html:not(.reduzido) .convite-mensagem:not(.revista) .convite-iniciar::after { animation: convite-reflexo 1.28s 5.38s ease-in-out; }
   html:not(.reduzido) .convite-partes, html:not(.reduzido) .convite-mensagem.revista { animation: convite-aparecer .35s ease-out; }
   html:not(.reduzido) .convite :is(button,a) { transition: transform .16s ease-out, opacity .16s ease-out; }
   html:not(.reduzido) .convite :is(button,a):hover { transform: translateY(-2px); }

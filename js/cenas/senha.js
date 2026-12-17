@@ -440,6 +440,113 @@ export async function cenaSenha(ctx) {
   if (dados.convite) await convidar(ctx, dados.convite);
 }
 
+// Dois rastros encontram a lua. O canvas só existe durante a entrada.
+function acenderLua(mensagem, lua) {
+  const tela = el('canvas', { class: 'convite-rastros', 'aria-hidden': 'true' });
+  const c = tela.getContext('2d');
+  if (!c) return;
+  mensagem.append(tela);
+  const largura = Math.min(1200, document.documentElement.clientWidth);
+  const altura = 400;
+  const subida = Math.min(140, Math.max(26, mensagem.getBoundingClientRect().top - 10));
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  tela.width = largura * dpr;
+  tela.height = altura * dpr;
+  tela.style.width = largura + 'px';
+  tela.style.top = lua.clientHeight / 2 - 200 + 'px';
+  c.scale(dpr, dpr);
+  c.translate(largura / 2, 200);
+  c.globalCompositeOperation = 'lighter';
+  const inicio = performance.now();
+  let soFagulhas = false;
+  const cores = ['#77caff', '#ff779f'];
+  const fagulhas = Array.from({length: 80}, (_,i) => ({
+    angulo: i * 2.4, raio: 38 + 110 * Math.random(), vida: .75 + 1.5 * Math.random(),
+    tamanho: .5 + Math.random() * 1.35, cor: i % 3 ? '#ffda91' : cores[i%2],
+  }));
+  function luz(x, y, r, cor, intensidade) {
+    const g = c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, '#fffbe9');
+    g.addColorStop(.14, cor);
+    g.addColorStop(1, cor + '00');
+    c.globalAlpha = intensidade;
+    c.fillStyle = g;
+    c.fillRect(x-r,y-r,2*r,2*r);
+  }
+  function posicao(u, lado) {
+    const resto = 1-u;
+    return [lado * (largura/2+16) * resto,
+      resto * (-subida + (subida+55)*u) + lado * 45 * Math.sin(2*Math.PI*u)];
+  }
+  function pintar(agora) {
+    const t = (agora-inicio)/1000;
+    const idade = t-1.42;
+    if (idade > 2.4 || mensagem.hidden || !tela.isConnected) {
+      tela.remove();
+      return;
+    }
+    if (!soFagulhas) c.clearRect(-largura/2,-200,largura,altura);
+    else c.clearRect(-160,-130,320,270);
+    soFagulhas = idade >= .58;
+    if (!soFagulhas) {
+      const ponta = Math.min(1, t/1.42);
+      const brilho = Math.max(0, 1-Math.max(0,idade)/.58);
+      cores.forEach((cor,i) => {
+        const lado = i ? 1 : -1;
+        const [x,y] = posicao(ponta,lado);
+        // Um único caminho com gradiente substitui 96 traços por cometa.
+        const cauda = Math.max(0, ponta - .432);
+        const [x0,y0] = posicao(cauda,lado);
+        if (x0 !== x) {
+          const tinta = c.createLinearGradient(x0,0,x,0);
+          tinta.addColorStop(0, cor+'00');
+          tinta.addColorStop(.5, cor+'42');
+          tinta.addColorStop(.91, cor);
+          tinta.addColorStop(1, '#fff9e9');
+          c.strokeStyle = tinta;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(x0,y0);
+          for (let k=1;k<=32;k++) c.lineTo(...posicao(cauda+(ponta-cauda)*k/32,lado));
+          c.lineWidth = 8;
+          c.globalAlpha = .14*brilho;
+          c.stroke();
+          c.lineWidth = 1.8;
+          c.globalAlpha = brilho;
+          c.stroke();
+          c.fillStyle = '#fff6d9';
+          for (let k=1;k<32;k++) {
+            const u = ponta - k*.013;
+            if (u<0) break;
+            const [a,b] = posicao(u,lado);
+            c.globalAlpha = (1-k/32)**2 * brilho;
+            c.fillRect(a,b+Math.sin(173*u)*k*.48,1.4,1.4);
+          }
+        }
+        luz(x,y,25,cor,.62*brilho);
+        luz(x,y,8,cor,brilho);
+      });
+    }
+    if (idade >= 0) {
+      luz(0,0,110,'#ffb454',.78*Math.exp(-idade*2.7));
+      for (const f of fagulhas) {
+        const p = idade/f.vida;
+        if (p>=1) continue;
+        const raio = f.raio*(1-(1-p)**3);
+        const x = Math.cos(f.angulo)*raio;
+        const y = Math.sin(f.angulo)*raio*.72 + 19*p*p;
+        c.globalAlpha = (1-p)**1.4;
+        c.fillStyle = f.cor;
+        c.beginPath();
+        c.arc(x,y,f.tamanho,0,Math.PI*2);
+        c.fill();
+      }
+    }
+    requestAnimationFrame(pintar);
+  }
+  requestAnimationFrame(pintar);
+}
+
 async function convidar(ctx, texto) {
   const chave = 'carta2312:convite';
   let voltou = false;
@@ -470,12 +577,17 @@ async function convidar(ctx, texto) {
   const fio = svg(`<svg viewBox="0 0 260 38" aria-hidden="true" class="convite-fio">
     <path pathLength="1" d="M2 20 C45 8 86 38 130 27 C119 18 115 8 123 7 Q128 6 130 13 Q135 3 140 8 C146 14 138 21 130 27 C160 34 211 8 258 18"/>
   </svg>`);
+  const brilho = fio.querySelector('path').cloneNode(false);
+  brilho.setAttribute('stroke-width', '6');
+  brilho.setAttribute('opacity', '.14');
+  fio.prepend(brilho);
   const iniciar = el('button', { type: 'button', class: 'convite-iniciar', dataset: { acao: 'comecar' } }, 'Começar');
   const menu = el('button', { type: 'button', class: 'convite-menu' }, 'Ir para o menu');
   const acoes = el('div', 'convite-acoes', [iniciar, voltou && menu]);
   const mensagem = el('div', 'convite-mensagem', [lua, titulo, fio, viagem, pergunta, acoes]);
   const tela = el('section', { class: 'convite', 'aria-labelledby': titulo.id }, [ceu, mensagem]);
   document.getElementById('entrada').append(tela);
+  if (!ctx.amb.reduzido) acenderLua(mensagem, lua);
   ctx.diretor.etapa('convite');
   titulo.focus({ preventScroll: true });
 

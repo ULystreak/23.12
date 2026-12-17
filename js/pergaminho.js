@@ -70,68 +70,6 @@ const DESENHO_AGULHA = `<svg viewBox="0 0 10 30" width="10" height="30" aria-hid
 
 const f1 = (v) => Math.round(v * 100) / 100;
 
-/**
- * A fibra do papel: 2400 pintas e 230 fibras curvas num ladrilho de 256 px
- * (512 em tela densa), com semente fixa. Cada traço é repetido nos ladrilhos
- * vizinhos para a emenda não aparecer; as cópias fora do quadrado são puladas.
- */
-function desenharFibra() {
-  const escala = (window.devicePixelRatio || 1) > 1.25 ? 2 : 1;
-  const T = LADRILHO * escala;
-  const tela = document.createElement('canvas');
-  tela.width = T;
-  tela.height = T;
-  const g = tela.getContext('2d');
-  if (!g) return null;
-  const r = semente(23122026);
-  const emTodos = (x, y, alcance, desenhar) => {
-    for (const dx of [-T, 0, T]) {
-      for (const dy of [-T, 0, T]) {
-        const cx = x + dx;
-        const cy = y + dy;
-        if (cx + alcance < 0 || cx - alcance > T || cy + alcance < 0 || cy - alcance > T) continue;
-        desenhar(cx, cy);
-      }
-    }
-  };
-
-  for (let i = 0; i < 2400; i++) {
-    const x = r() * T;
-    const y = r() * T;
-    const raio = (0.25 + r() * 0.75) * escala;
-    const claro = r() < 0.22;
-    g.fillStyle = claro ? `rgba(255, 246, 222, ${f1(0.25 + r() * 0.35)})` : `rgba(132, 100, 72, ${f1(0.03 + r() * 0.08)})`;
-    emTodos(x, y, raio, (cx, cy) => {
-      g.beginPath();
-      g.arc(cx, cy, raio, 0, Math.PI * 2);
-      g.fill();
-    });
-  }
-
-  g.lineCap = 'round';
-  for (let i = 0; i < 230; i++) {
-    const x = r() * T;
-    const y = r() * T;
-    const comprimento = (6 + r() * 22) * escala;
-    const angulo = r() * Math.PI;
-    const barriga = (r() * 2 - 1) * comprimento * 0.35;
-    const claro = r() < 0.3;
-    g.strokeStyle = claro ? `rgba(255, 240, 204, ${f1(0.3 + r() * 0.3)})` : `rgba(169, 124, 53, ${f1(0.06 + r() * 0.1)})`;
-    g.lineWidth = (0.35 + r() * 0.6) * escala;
-    const dx = (Math.cos(angulo) * comprimento) / 2;
-    const dy = (Math.sin(angulo) * comprimento) / 2;
-    const mx = -Math.sin(angulo) * barriga;
-    const my = Math.cos(angulo) * barriga;
-    emTodos(x, y, comprimento / 2 + Math.abs(barriga), (cx, cy) => {
-      g.beginPath();
-      g.moveTo(cx - dx, cy - dy);
-      g.quadraticCurveTo(cx + mx, cy + my, cx + dx, cy + dy);
-      g.stroke();
-    });
-  }
-  return tela;
-}
-
 export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
   const gsap = window.gsap;
   const calmo = () => !!amb?.reduzido;
@@ -207,32 +145,8 @@ export function criarPergaminho({ raiz, mundo, amb, som, conteudo, recursos }) {
     dpr = clamp(window.devicePixelRatio || 1, 1, 3);
   }
 
-  /* ---- a fibra (uma vez, num momento ocioso) -------------------------------- */
-
-  // Decodificada antes de aparecer: assim não engasga o primeiro desenrolar.
-  function garantirFibra() {
-    let tela = null;
-    try {
-      tela = desenharFibra();
-    } catch (erro) {
-      console.error('[carta] fibra do papel', erro);
-    }
-    if (!tela) return; // sem canvas, a folha fica lisa
-    const aplicar = (url) => {
-      const img = new Image();
-      img.src = url;
-      const pronto = () => raiz.style.setProperty('--perg-fibra', `url("${url}")`);
-      if (typeof img.decode === 'function') img.decode().then(pronto, () => {});
-      else img.onload = pronto;
-    };
-    if (typeof tela.toBlob === 'function') {
-      tela.toBlob((blob) => aplicar(blob ? URL.createObjectURL(blob) : tela.toDataURL('image/png')), 'image/png');
-    } else {
-      aplicar(tela.toDataURL('image/png'));
-    }
-  }
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(garantirFibra, { timeout: 2500 });
-  else quadro().then(quadro).then(garantirFibra);
+  // Ladrilho original de 512px com a semente 23122026, pronto para reutilizar.
+  raiz.style.setProperty('--perg-fibra', 'url("' + new URL('assets/images/fibra.png', document.baseURI).href + '")');
 
   /* ---- a rolagem ----------------------------------------------------------- */
 

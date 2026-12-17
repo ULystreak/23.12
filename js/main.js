@@ -4,13 +4,13 @@
    Detecta o aparelho, liga o tempo e o movimento, cria recursos e som, arma o
    desbloqueio de áudio no primeiro gesto dela, monta o ctx com o mundo 3D
    preguiçoso, cria música, bolsa, voz e letra, decide se o mundo sobe já ou
-   logo depois da primeira tela (a senha não espera o mundo 3D) e entrega tudo
+   na escolha da música (a senha não espera o mundo 3D) e entrega tudo
    ao diretor. Três redes de segurança: a tela acesa (wake lock), o vigia de
    perda de contexto WebGL e a recarga no modo leve quando o mundo não monta.
    ========================================================================== */
 
 import { detectarAmbiente } from './nucleo/ambiente.js';
-import { configurarTempo, espera, el } from './nucleo/util.js';
+import { configurarTempo, el } from './nucleo/util.js';
 import { iniciarMovimento } from './nucleo/movimento.js';
 import { criarDiretor } from './nucleo/diretor.js?v=cartas-4';
 import { criarRecursos } from './nucleo/recursos.js?v=cartas-4';
@@ -142,36 +142,19 @@ async function iniciar() {
   if (!naEntrada) {
     await montarMundo();
   } else {
-    // A tela preta já pinta. O mundo 3D é baixado depois da primeira etapa
-    // publicada e montado atrás do preto.
-    let baixou = false;
-    const montarNaHora = () => {
-      if (diretor.etapaAtual !== 'senha-certa') {
-        ctx.mundoPronto();
-        return;
+    // Baixa os módulos após o acerto. A preparação da GPU espera pelo seletor.
+    const cancelar = diretor.aoMudar((_, etapa) => {
+      if (etapa === 'senha-certa') {
+        if (amb.webgl) import('../lib/three.module.min.js').catch(() => {});
+        pecasDoMundo().catch(() => {});
+        import('./cenas/carta.js').catch(() => {});
       }
-      // Rede lenta: a senha já foi aceita; espera o preto entre a senha e a música.
-      const parar = diretor.aoMudar(() => {
-        parar();
-        ctx.mundoPronto();
-      });
-    };
-    const baixar = () => {
-      if (baixou) return;
-      baixou = true;
-      Promise.all([
-        pecasDoMundo().catch(() => {}),
-        import('../lib/three.module.min.js').catch(() => {}),
-        // A carta e o envelope dela: saíram do caminho da senha e chegam aqui.
-        import('./cenas/carta.js').catch(() => {}),
-        espera(1600),
-      ]).then(montarNaHora);
-    };
-    const parar = diretor.aoMudar(() => {
-      parar();
-      requestAnimationFrame(() => setTimeout(baixar, 0));
+      if (etapa === 'musica') {
+        cancelar();
+        // Se ela avançar antes, o diretor usa a mesma promessa imediatamente.
+        setTimeout(() => ctx.mundoPronto(), 900);
+      }
     });
-    setTimeout(baixar, 3000);
   }
 
   await diretor.rodar(ctx, diretor.cenaInicial());

@@ -16,6 +16,15 @@ const css = await transform(folhas.join('\n').replaceAll('../assets/', 'assets/'
 const app = await build({
   entryPoints: ['js/main.js'], bundle: true, write: false, format: 'iife',
   minify: true, target: ['safari15','chrome90'], legalComments: 'inline',
+  // O pacote fica em lib/, ao lado dos módulos 3D. A senha não depende deles.
+  plugins: [{
+    name: 'three-sob-demanda',
+    setup(builder) {
+      builder.onResolve({ filter: /\/three\.module\.min\.js$/ }, () => ({
+        path: './three.module.min.js', external: true,
+      }));
+    },
+  }],
 });
 const pacote = [
   libs.join('\n;\n') + '\n;',

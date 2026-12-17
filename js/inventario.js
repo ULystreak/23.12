@@ -71,16 +71,12 @@ export function criarInventario({ conteudo, amb, som, raiz }) {
   const itens = [];
   const novos = new Set();
   const ouvintes = new Set();
-  const faces = new Map();
   let folhaAberta = false;
   let reaberto = false;
   let livre = false;
   let sempreLivre = false;
   let botaoVisto = false;
   let saida = 0;
-  let repintar = false;
-  let modEnvelope = null;
-  let pedindoEnvelope = null;
 
   /* ---- montagem ----------------------------------------------------------- */
 
@@ -126,41 +122,14 @@ export function criarInventario({ conteudo, amb, som, raiz }) {
 
   /* ---- desenho dos itens --------------------------------------------------- */
 
-  // A face do tema sai do envelope.js, que fica fora do caminho da primeira tela:
-  // só é pedido quando a primeira carta entra, e a bolsa se repinta quando chega.
-  function carregarEnvelope() {
-    pedindoEnvelope ||= import('./mundo/envelope.js').then(
-      (m) => { modEnvelope = m; },
-      () => { modEnvelope = {}; },
-    ).then(() => {
-      if (folhaAberta) repintar = true;
-      else pintar();
-    });
-  }
-
-  // JPEG pequeno, gerado uma vez por tema: a bolsa não redesenha a cada guardar.
-  function faceDoTema(tema) {
-    if (!tema) return '';
-    if (faces.has(tema)) return faces.get(tema);
-    if (!modEnvelope) {
-      carregarEnvelope();
-      return '';
-    }
-    let url = '';
-    try {
-      url = modEnvelope.imagemDoTema?.(tema, 256)?.toDataURL('image/jpeg', 0.86) || '';
-    } catch {
-      url = '';
-    }
-    // Só guarda a que saiu: uma face que falhou agora tenta de novo na próxima
-    // vez que a folha abrir (até lá, o envelope branco).
-    if (url) faces.set(tema, url);
-    else repintar = true;
-    return url;
-  }
+  // Miniaturas pré-renderizadas a partir dos dois envelopes originais.
+  const faces = new Map([
+    ['poppy', 'assets/images/selo-poppy.jpg'],
+    ['yourname', 'assets/images/selo-yourname.jpg'],
+  ]);
 
   function desenhoDoItem(item) {
-    const face = item.tipo === 'carta' ? faceDoTema(item.tema) : '';
+    const face = item.tipo === 'carta' ? faces.get(item.tema) : '';
     if (face) {
       const carta = el('span', 'inventario-carta', svg(DOBRA));
       carta.style.backgroundImage = `url("${face}")`;
@@ -175,7 +144,6 @@ export function criarInventario({ conteudo, amb, som, raiz }) {
   }
 
   function pintar() {
-    repintar = false;
     // Guardar com a folha aberta redesenha a lista: o foco volta ao mesmo item.
     const focado = folha.contains(document.activeElement) ? document.activeElement.dataset?.id : null;
     lista.textContent = '';
@@ -277,7 +245,6 @@ export function criarInventario({ conteudo, amb, som, raiz }) {
     fundo.hidden = true;
     novos.clear();
     for (const p of folha.querySelectorAll('.inventario-nova')) p.remove();
-    if (repintar) pintar();
   }
 
   function abrirFolha() {
@@ -286,7 +253,6 @@ export function criarInventario({ conteudo, amb, som, raiz }) {
     folhaAberta = true;
     clearTimeout(saida);
     saida = 0;
-    if (repintar) pintar();
     folha.hidden = false;
     fundo.hidden = false;
     void folha.offsetWidth; // a transição parte do estado fechado

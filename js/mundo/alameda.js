@@ -252,7 +252,8 @@ function texturaCasca(THREE, ruido, anisotropia) {
  * ordem muda tudo. Ladrilhos 0–2: massas de flor; 3, 4: cachos; 7: raminho;
  * 5: salgueiro; 6: capim (os dois últimos em cinza, tingidos pelo cartão).
  */
-function texturaFlores(THREE) {
+function texturaFlores(THREE, atlas) {
+  if (atlas) return mapaFlores(THREE, atlas);
   const L = 512;
   const tela = document.createElement('canvas');
   tela.width = L * ATLAS.colunas;
@@ -458,6 +459,10 @@ function texturaFlores(THREE) {
 
   // Pré-multiplicado na subida: os mipmaps não ganham franja escura nem branca.
   // Sem colorSpace: os shaders da alameda trabalham em sRGB direto.
+  return mapaFlores(THREE, tela);
+}
+
+function mapaFlores(THREE, tela) {
   const tex = new THREE.CanvasTexture(tela);
   tex.premultiplyAlpha = true;
   tex.generateMipmaps = true;
@@ -1740,7 +1745,7 @@ void main() {
 
 /* ---- a alameda ------------------------------------------------------------------ */
 
-export function criarAlameda(mundo) {
+export function criarAlameda(mundo, atlas) {
   const { THREE, renderer, cena, camera, amb, tamanho } = mundo;
   const gsap = window.gsap;
   const reduzido = !!amb?.reduzido;
@@ -1797,7 +1802,7 @@ export function criarAlameda(mundo) {
 
   const uRuido = { value: texturaRuido(THREE, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
   const uCascaTex = { value: texturaCasca(THREE, uRuido.value, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
-  const uFlor = { value: texturaFlores(THREE) };
+  const uFlor = { value: texturaFlores(THREE, atlas) };
   // O atlas sobe agora, atrás do preto, e não no primeiro quadro da alameda.
   try {
     renderer.initTexture?.(uRuido.value);

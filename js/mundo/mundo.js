@@ -696,21 +696,32 @@ export async function criarMundo(opcoes) {
 
   /* ---- alameda ------------------------------------------------------------------------ */
 
-  if (comAlameda) {
+  if (noturna) {
+    // O atalho dos livros sempre usa o céu escuro. Não monta árvores invisíveis.
+    cena.background = new THREE.Color(COR_DA_NOITE);
+    fundo.ligar();
+    gsap.to(canvas, { opacity: 1, duration: .6, clearProps: 'opacity' });
+  } else if (comAlameda) {
     // Um respiro antes de gerar a alameda: texturas e árvores são trabalho síncrono pesado.
     await new Promise((resolve) => setTimeout(resolve, 0));
     try {
-      alameda = criarAlameda(mundo);
+      const flores = new Image();
+      flores.src = 'assets/images/alameda-flores.webp';
+      // Em rede lenta ou offline, preserva o gerador original.
+      const atlas = await Promise.race([
+        flores.decode ? flores.decode().then(() => flores, () => null) : null,
+        new Promise(resolve => setTimeout(() => resolve(null), 650)),
+      ]);
+      alameda = criarAlameda(mundo, atlas);
       mundo.alameda = alameda;
       mundo.aoMudarNivel((nivel) => alameda?.nivel(nivel));
-      // Nasce da noite em 1,8 s; entrando por ?cena=, em 0,6 s; na entrada noturna, já pronta.
-      const duracao = noturna ? 0 : amb.params?.has('cena') ? 0.6 : 1.8;
+      // Nasce da noite em 1,8 s; entrando por ?cena=, em 0,6 s.
+      const duracao = amb.params?.has('cena') ? 0.6 : 1.8;
       alameda.pronta
         .then(() => {
           // O céu do fim pode ter chegado antes (?cena=menu): a alameda nem aparece.
           if (ceuPreto) alameda?.apagar(0);
           else alameda?.surgir(duracao);
-          if (noturna) gsap.to(canvas, { opacity: 1, duration: 0.6, clearProps: 'opacity' });
           fundo.ligar();
         })
         .catch((erro) => {

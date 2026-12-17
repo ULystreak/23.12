@@ -591,12 +591,14 @@ export async function abrir({ cena, vp = 'celular', motor = 'chromium', params =
   try {
     if (preparar) await preparar(page);
     await page.goto(endereco, { waitUntil: 'domcontentloaded' });
-    // Pelo link limpo o mundo chega depois do ctx, atrás da tela preta: espera os dois.
+    // A senha e a escolha de música ficam prontas antes do mundo 3D.
     const boot = await esperarNaPagina(page, () => {
       const c = window.__carta;
       if (c?.erro) return { erro: c.erro };
-      return c?.ctx?.mundo ? { erro: null } : null;
-    }, null, ESPERA_BOOT, 'a carta não iniciou: o mundo não chegou em 30 s');
+      const etapa = document.documentElement.dataset.etapa;
+      const entradaPronta = etapa === 'senha' || etapa === 'musica';
+      return c?.ctx && (entradaPronta || c.ctx.mundo) ? { erro: null } : null;
+    }, null, ESPERA_BOOT, 'a carta não iniciou: a entrada ou o mundo não chegou em 30 s');
     if (boot.erro) throw new Error(`a carta não iniciou: ${boot.erro}`);
     const leitura = await page.evaluate(() => {
       const a = window.__carta.ctx.amb || {};

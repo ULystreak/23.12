@@ -892,11 +892,11 @@ function criarVisor(ctx) {
     }, { capture: true });
     ouvir(fechar, 'click', () => fecharVisor());
 
-    // No celular, com o véu já cheio, o 3D atrás para (só a GPU que ele gasta
+    // Com o véu já cheio, o 3D atrás para (só a GPU que ele gasta
     // por quadro); volta ao fechar, só se fomos nós que paramos e a cena é a mesma.
     const cenaAntes = diretor?.cena;
     const pararMundo = () => {
-      if (fechando || terminou || !amb?.toque || !ctx.mundo?.ligado) return;
+      if (fechando || terminou || !ctx.mundo?.ligado) return;
       mundoParado = true;
       ctx.mundo.desligar?.();
     };

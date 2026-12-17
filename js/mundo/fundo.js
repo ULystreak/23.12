@@ -65,32 +65,8 @@ function nada() {
   };
 }
 
-/**
- * Pinta a clareira oval uma vez e publica em <html> como --fundo-veu-noite:
- * anil da sombra da noite (--hora-sombra-noite), nunca preto. Um gradiente
- * radial grande em CSS custaria um quadro longo cada vez que o véu aparece; a
- * imagem pronta só é esticada. Sem canvas não há véu, e a auréola das letras
- * continua dando a leitura.
- */
 function pintarVeu() {
-  if (document.documentElement.style.getPropertyValue('--fundo-veu-noite')) return;
-  try {
-    const tela = document.createElement('canvas');
-    tela.width = 128;
-    tela.height = 128;
-    const g = tela.getContext('2d');
-    // O miolo a 0,72 sobre a lanterna mais clara da foto ainda deixa o luar a mais de 7:1.
-    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    r.addColorStop(0, 'rgba(6, 9, 22, 0.72)');
-    r.addColorStop(0.44, 'rgba(6, 9, 22, 0.56)');
-    r.addColorStop(0.72, 'rgba(8, 11, 30, 0.24)');
-    r.addColorStop(1, 'rgba(8, 11, 30, 0)');
-    g.fillStyle = r;
-    g.fillRect(0, 0, 128, 128);
-    document.documentElement.style.setProperty('--fundo-veu-noite', `url("${tela.toDataURL('image/png')}")`);
-  } catch {
-    /* sem canvas: sem véu */
-  }
+  document.documentElement.style.setProperty('--fundo-veu-noite', 'url("' + new URL('assets/images/veu.png', document.baseURI).href + '")');
 }
 
 /** `{ amb, antesDe }` → objeto `fundo` (o "nada" sem foto em pagina.fundo ou sem onde pôr). */
