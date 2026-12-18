@@ -58,13 +58,20 @@
 @media (min-width: 900px) {
   .frase-abertura { max-width: 16em; letter-spacing: 0.025em; }
 }
-/* Três auras anil: a palavra continua legível quando uma lanterna ou uma
-   pétala acesa passa atrás. */
+/* O halo acompanha a palavra enquanto ela muda de ouro para luar. */
 .frase-abertura .palavra {
   text-shadow:
-    0 0 0.18em rgba(var(--hora-sombra-noite), 0.9),
-    0 0 0.55em rgba(var(--hora-sombra-noite), 0.75),
-    0 0 1.2em rgba(var(--hora-sombra-noite), 0.5);
+    0 0 0.2em rgba(var(--hora-sombra-noite), 0.85),
+    0 0 0.7em rgba(var(--hora-sombra-noite), 0.7),
+    0 0 1.5em rgba(11, 16, 38, 0.5);
+}
+
+/* No celular, a sombra curta dá contraste às letras. O véu faz a parte
+   difusa uma vez para o conjunto, sem desfocar cada palavra três vezes. */
+@media (max-width: 899px) {
+  .frase-abertura .palavra {
+    text-shadow: 0 0 0.18em rgba(var(--hora-sombra-noite), 0.95);
+  }
 }
 
 /* ---- O fundo (sem WebGL) e os véus (com WebGL) ------------------------------------ */
@@ -127,6 +134,15 @@ html.reduzido #mundo-fundo { transition-duration: var(--mundo-nasce-calmo); }
   transition: opacity var(--mundo-veu) var(--curva-branco-deriva);
 }
 .fundo-veu-alto { left: 50%; top: 31%; width: 184%; height: 48%; }
+@media (max-width: 899px) {
+  html[data-cena="inicio"] #mundo-veus .fundo-veu-alto {
+    left: 0;
+    top: 7%;
+    width: 100%;
+    transform: none;
+    background: radial-gradient(ellipse 92% 50%, rgba(var(--hora-sombra-noite), 0.82), rgba(var(--hora-sombra-noite), 0));
+  }
+}
 .fundo-veu-baixo { left: 50%; top: 85%; width: 164%; height: 30%; }
 @media (min-width: 900px) {
   .fundo-veu-alto { width: 104%; height: 44%; }

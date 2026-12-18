@@ -30,17 +30,11 @@ let falou = false;
 
 const tempoDeLer = (texto) => 1250 + texto.length * 28;
 
-// O halo anil vai na própria palavra: ganha das auras do mundo e mantém o luar
-// legível quando uma pétala ou uma lanterna passa atrás.
-const HALO = '0 0 0.2em rgba(6, 9, 22, 0.85), 0 0 0.7em rgba(6, 9, 22, 0.7), 0 0 1.5em rgba(11, 16, 38, 0.5)';
-
 /** Cada palavra nasce em ouro claro, junto com a subida de revelarPalavras, e esfria até o luar. */
 function acenderPalavras(frase, amb) {
   const gsap = window.gsap;
   const palavras = frase._pedacos?.palavras || [];
-  if (!gsap || !palavras.length) return;
-  gsap.set(palavras, { textShadow: HALO });
-  if (amb?.reduzido) return;
+  if (!gsap || !palavras.length || amb?.reduzido) return;
   const raiz = getComputedStyle(document.documentElement);
   const ouro = raiz.getPropertyValue('--ouro-claro').trim();
   const luar = getComputedStyle(frase).color;

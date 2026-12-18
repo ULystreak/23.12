@@ -1341,6 +1341,8 @@ function criarEnvelope3D(mundo, opcoes = {}) {
   const estilo = tema ? TEMAS[tema] : null;
   const fio = amarracao === 'fio';
   const baixo = amb?.nivel === 'baixo';
+  // Em software, reduzir a subdivisão das superfícies sem trocar as texturas.
+  const malhaSimples = baixo || amb?.rasterCPU;
   const reduzido = !!amb?.reduzido;
   const calmo = reduzido ? 0.3 : 1;
   // Lacre, farelo e estouro sorteiam deste gerador, nessa ordem.
@@ -1370,7 +1372,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
     }
-    t.anisotropy = baixo ? 1 : 4;
+    t.anisotropy = malhaSimples ? 1 : 4;
     texturas.push(t);
     return t;
   };
@@ -1444,7 +1446,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
 
   /* ---- corpo, forro, aba e carta ---- */
 
-  const geoCorpo = guardarGeo(new THREE.PlaneGeometry(1, 1, baixo ? 40 : 72, baixo ? 28 : 52));
+  const geoCorpo = guardarGeo(new THREE.PlaneGeometry(1, 1, malhaSimples ? 40 : 72, malhaSimples ? 28 : 52));
   // Mais vértices nas bordas, onde o papel enrola.
   const adensar = (t) => Math.sign(t) * (1 - (1 - Math.abs(t)) ** 1.8);
   const vertices = geoCorpo.attributes.position;
@@ -1460,8 +1462,10 @@ function criarEnvelope3D(mundo, opcoes = {}) {
 
   const forro = new THREE.Mesh(guardarGeo(new THREE.PlaneGeometry(W - 0.002, H - 0.002)), matForro);
   forro.position.z = FUNDO_Z;
+  // A profundidade da frente já escrita oculta os pixels do forro fechado.
+  if (amb?.rasterCPU) forro.renderOrder = 2;
 
-  const geoAba = guardarGeo(new THREE.PlaneGeometry(W, ABA_L + 0.004, baixo ? 24 : 40, baixo ? 18 : 32));
+  const geoAba = guardarGeo(new THREE.PlaneGeometry(W, ABA_L + 0.004, malhaSimples ? 24 : 40, malhaSimples ? 18 : 32));
   geoAba.translate(0, -(ABA_L + 0.004) / 2, 0); // a dobradiça fica na linha y = 0
   const aba = new THREE.Mesh(geoAba, matAba);
   aba.renderOrder = 1;
@@ -1480,8 +1484,8 @@ function criarEnvelope3D(mundo, opcoes = {}) {
 
   const raioFio = fio ? 0.0008 : 0.0015;
   const passoTorcao = fio ? 0.0026 : 0.0042; // o comprimento de uma volta da torção
-  const segTubo = baixo ? 0.6 : 1;
-  const radiais = baixo ? 5 : 8;
+  const segTubo = malhaSimples ? 0.6 : 1;
+  const radiais = malhaSimples ? 5 : 8;
   const alturaLaco = raioFio * (fio ? 3.4 : 2.6);
   const atras = FUNDO_Z - raioFio - 0.0003;
   const naSuperficie = (x, y, extra = 0) => V3(x, y, zSuperficie(x, y) + raioFio + 0.00025 + extra);
@@ -1634,7 +1638,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
     lacreGrupo = new THREE.Group();
     lacreGrupo.position.set(0, LACRE_Y, zSuperficie(0, LACRE_Y) + elevacao);
     interno.add(lacreGrupo);
-    for (const { geometria, centro } of geometriaLacre(THREE, rnd, baixo, elevacao - 0.0003)) {
+    for (const { geometria, centro } of geometriaLacre(THREE, rnd, malhaSimples, elevacao - 0.0003)) {
       guardarGeo(geometria);
       const pivo = new THREE.Group();
       pivo.position.copy(centro);
@@ -1787,6 +1791,7 @@ function criarEnvelope3D(mundo, opcoes = {}) {
     }
     if (agora === sumindo) return;
     sumindo = agora;
+    if (amb?.rasterCPU) forro.renderOrder = agora ? 0 : 2;
     for (const m of [matCorpo, matForro, matAba]) {
       m.transparent = agora;
       m.needsUpdate = true;

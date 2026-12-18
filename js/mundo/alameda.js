@@ -81,6 +81,7 @@ const MAX_SEBES = 48;
 const MAX_CAPIM = 40;
 const MAX_SALGUEIROS = 3;
 const VIZINHAS = 12;
+const FAIXAS = 22; // 101 m de lanternas cobrem o alcance da luz e as vizinhas dos dois lados.
 
 // Galhos por nível: segmentos, lados do tubo (0 = sem tubo), torção do plano
 // do zigue-zague, arco (sobe no começo e abre na ponta) e zigue-zague.
@@ -194,7 +195,7 @@ function texturaRuido(THREE, anisotropia) {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(8, anisotropia);
+  tex.anisotropy = anisotropia;
   tex.needsUpdate = true;
   return tex;
 }
@@ -241,7 +242,7 @@ function texturaCasca(THREE, ruido, anisotropia) {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(8, anisotropia);
+  tex.anisotropy = anisotropia;
   tex.needsUpdate = true;
   return tex;
 }
@@ -520,6 +521,11 @@ function tubo(THREE, pontos, raios, lados, flex, ao, saida, rugas, fase) {
       const a = base + i * (lados + 1) + j;
       const b = a + lados + 1;
       saida.idx.push(a, a + 1, b, b, a + 1, b + 1);
+      // De longe, conectar só os anéis originais da curva, sem subdivisões.
+      if (saida.longe && i % 3 === 0) {
+        const c = a + Math.min(3, n - 1 - i) * (lados + 1);
+        saida.longe.push(a, a + 1, c, c, a + 1, c + 1);
+      }
     }
   }
   saida.n += n * (lados + 1);
@@ -632,6 +638,7 @@ function gerarCerejeira(THREE, s, nCartoes, compacto) {
   const U = (a, b) => a + (b - a) * r();
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const tubos = novosTubos();
+  if (!compacto) tubos.longe = [];
   const nos = [];
 
   function galho(p0, dir0, comp, r0, r1, nivel, flex0, peso) {
@@ -783,7 +790,14 @@ function gerarCerejeira(THREE, s, nCartoes, compacto) {
     cartao(cartoes, c, tam, tam, ex, ey, lad, cor, ao, no.flex + 0.35, no.flex + 0.45, 0.72);
   }
 
-  return { tronco: geometriaDeTubos(THREE, tubos), copa: geometriaDeCartoes(THREE, cartoes) };
+  const tronco = geometriaDeTubos(THREE, tubos);
+  // Os dois níveis compartilham posições, normais, textura e o vento.
+  const distante = tubos.longe ? new THREE.BufferGeometry() : null;
+  if (distante) {
+    for (const [nome, dados] of Object.entries(tronco.attributes)) distante.setAttribute(nome, dados);
+    distante.setIndex(tubos.longe);
+  }
+  return { tronco, distante, copa: geometriaDeCartoes(THREE, cartoes) };
 }
 
 /** O salgueiro: tronco curto, seis ramos que se abrem e caem, 420 fios pendentes. */
@@ -1104,6 +1118,8 @@ vec3 dirQuente;
 #else
 #define SOMAR_DIRECAO(v, w)
 #endif
+uniform vec4 uFontes[${FAIXAS * 3}];
+uniform float uPrimeira;
 vec3 luzQuente(vec3 p) {
 #ifdef COM_DIRECAO
   dirQuente = vec3(0.0, -0.001, 0.0);
@@ -1118,9 +1134,10 @@ vec3 luzQuente(vec3 p) {
     float desl = lado < 0.0 ? ${(ESP_LANTERNA / 2).toFixed(3)} : 0.0;
     float k0 = floor((-p.z - desl) / ${ESP_LANTERNA.toFixed(3)});
     for (int j = 0; j < 2; j++) {
-      float z = -((k0 + float(j)) * ${ESP_LANTERNA.toFixed(3)} + desl);
-      vec3 q = vec3(centro(z) + lado * ${LADO_LANTERNA.toFixed(3)}, ${ALT_LANTERNA.toFixed(3)}, z);
-      float w = 2.6 * poca(p - q, 1.4) * acesa(z) * respira(semLanterna(z, lado));
+      int idx = clamp(int(k0 - uPrimeira) + j, 0, ${FAIXAS - 1});
+      vec4 fonte = uFontes[i * ${FAIXAS} + idx];
+      vec3 q = fonte.xyz;
+      float w = fonte.w * poca(p - q, 1.4);
       soma += w;
       SOMAR_DIRECAO(q - p, w)
     }
@@ -1128,10 +1145,11 @@ vec3 luzQuente(vec3 p) {
   // As fieiras: um segmento de luz sobre o caminho, as duas vizinhas.
   float f0 = floor((-p.z - ${DESLOC_FIEIRA.toFixed(3)}) / ${ESP_FIEIRA.toFixed(3)});
   for (int j = 0; j < 2; j++) {
-    float z = -((f0 + float(j)) * ${ESP_FIEIRA.toFixed(3)} + ${DESLOC_FIEIRA.toFixed(3)});
-    float cx = centro(z);
-    vec3 q = vec3(clamp(p.x, cx - ${MEIA_FIEIRA.toFixed(3)}, cx + ${MEIA_FIEIRA.toFixed(3)}), ${ALT_FIEIRA.toFixed(3)}, z);
-    float w = 1.7 * poca(p - q, 1.6) * acesa(z);
+    int idx = clamp(int(f0 - floor(uPrimeira * 0.5)) + j, 0, ${FAIXAS - 1});
+    vec4 fonte = uFontes[${FAIXAS * 2} + idx];
+    vec3 q = fonte.xyz;
+    q.x += clamp(p.x - q.x, -${MEIA_FIEIRA.toFixed(3)}, ${MEIA_FIEIRA.toFixed(3)});
+    float w = fonte.w * poca(p - q, 1.6);
     soma += w;
     SOMAR_DIRECAO(q - p, w)
   }
@@ -1791,6 +1809,8 @@ export function criarAlameda(mundo, atlas) {
     uDeriva: { value: 0 },
     uLanternas: { value: 0 },
     uPassoLuz: { value: 0 },
+    uPrimeira: { value: 0 },
+    uFontes: { value: new Float32Array(3 * FAIXAS * 4) },
     uVeu: { value: 1 },
     uEstrelas: { value: 0 },
   };
@@ -1802,8 +1822,10 @@ export function criarAlameda(mundo, atlas) {
   const uPx = { value: 1 };
   const arvoresU = Array.from({ length: VIZINHAS }, () => new THREE.Vector4(1e4, 1e4, 1, 0));
 
-  const uRuido = { value: texturaRuido(THREE, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
-  const uCascaTex = { value: texturaCasca(THREE, uRuido.value, renderer.capabilities?.getMaxAnisotropy?.() || 1) };
+  // No WARP, a filtragem anisotrópica repete as leituras por pixel na CPU.
+  const anisotropia = amb.rasterCPU ? 1 : Math.min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
+  const uRuido = { value: texturaRuido(THREE, anisotropia) };
+  const uCascaTex = { value: texturaCasca(THREE, uRuido.value, anisotropia) };
   const uFlor = { value: texturaFlores(THREE, atlas) };
   // O atlas sobe agora, atrás do preto, e não no primeiro quadro da alameda.
   try {
@@ -1876,7 +1898,12 @@ export function criarAlameda(mundo, atlas) {
   // o cometa, transparente, −5.
   const variantes = Array.from({ length: VARIANTES }, (_, v) => {
     const arvore = gerarCerejeira(THREE, 101 + 37 * v, CARTOES.alto, amb.rasterCPU);
-    return { tronco: malha(arvore.tronco, matTronco, MAX_ARVORES, 0), copa: malha(arvore.copa, matCopa, MAX_ARVORES, 1), n: 0 };
+    return {
+      tronco: malha(arvore.tronco, matTronco, MAX_ARVORES),
+      distante: arvore.distante && malha(arvore.distante, matTronco, MAX_ARVORES),
+      copa: malha(arvore.copa, matCopa, MAX_ARVORES, 1),
+      n: 0, longe: 0,
+    };
   });
   const salgueiro = gerarSalgueiro(THREE, 211);
   const salgueiros = {
@@ -1991,7 +2018,10 @@ export function criarAlameda(mundo, atlas) {
       for (let k = Math.floor((-desde - desloc - folga) / esp); k <= k1; k++) fn(k);
     };
 
-    for (const v of variantes) v.n = 0;
+    for (const v of variantes) {
+      v.n = 0;
+      v.longe = 0;
+    }
     proximas.length = 0;
     for (const lado of [-1, 1]) {
       const desloc = lado > 0 ? ESP_ARVORE / 2 : 0;
@@ -2004,14 +2034,19 @@ export function criarAlameda(mundo, atlas) {
         const s = 0.86 + 0.3 * h(k, lado, 4);
         // A árvore nasce inclinada para +x: do lado direito ela gira meia volta
         // e sempre se debruça sobre o caminho.
-        por(v.tronco, v.n, x, 0, z, (lado > 0 ? Math.PI : 0) + (h(k, lado, 5) - 0.5) * 0.6, s);
+        // A partir de 17 m, a névoa já suaviza o contorno dos galhos.
+        const longe = v.distante && zc - z > 17;
+        const indice = longe ? v.longe : v.n - v.longe;
+        if (longe) v.longe++;
+        por(longe ? v.distante : v.tronco, indice, x, 0, z, (lado > 0 ? Math.PI : 0) + (h(k, lado, 5) - 0.5) * 0.6, s);
         v.copa.setMatrixAt(v.n, matriz);
         v.n += 1;
         proximas.push({ x, z, s2: s * s });
       });
     }
     for (const v of variantes) {
-      fechar(v.tronco, v.n);
+      fechar(v.tronco, v.n - v.longe);
+      if (v.distante) fechar(v.distante, v.longe);
       fechar(v.copa, v.n);
     }
 
@@ -2264,6 +2299,31 @@ export function criarAlameda(mundo, atlas) {
     else pos(metade, abre, 0.8 - 0.05 * parte, (0.95 + 0.5 * lampejo) * faixa(0.43, 0.5, p));
   }
 
+  // Posição e brilho são iguais para todos os pixels atingidos por uma
+  // lanterna. Calcular uma vez por quadro, preservando as seis vizinhas.
+  function iluminar(zCamera, t) {
+    const primeira = Math.floor(-zCamera / ESP_LANTERNA) - 5;
+    comuns.uPrimeira.value = primeira;
+    const dados = comuns.uFontes.value;
+    const frente = Math.max(comuns.uLanternas.value * 62, comuns.uPassoLuz.value);
+    for (let i = 0; i < 3; i++) {
+      const alta = i === 2;
+      const lado = i * 2 - 1;
+      for (let j = 0; j < FAIXAS; j++) {
+        const z = alta ? -((Math.floor(primeira / 2) + j) * ESP_FIEIRA + DESLOC_FIEIRA)
+          : -((primeira + j) * ESP_LANTERNA + (i === 0 ? ESP_LANTERNA / 2 : 0));
+        const ativo = suave((frente - Math.max(0, zCamera - z)) / 6);
+        const fase = z * 0.1344 + lado * 0.31;
+        const s = fase - Math.floor(fase);
+        const k = (i * FAIXAS + j) * 4;
+        dados[k] = centroCaminho(z) + (alta ? 0 : lado * LADO_LANTERNA);
+        dados[k + 1] = alta ? ALT_FIEIRA : ALT_LANTERNA;
+        dados[k + 2] = z;
+        dados[k + 3] = ativo * (alta ? 1.7 : 2.6 * (0.9 + 0.1 * Math.sin(t * (1.15 + 0.6 * s) + 37 * s)));
+      }
+    }
+  }
+
   // Chamado por mundo.js a cada quadro, antes do render. `deriva` é o passo de
   // base: a alameda fica parada e a câmera anda; sem ele a alameda para de vir.
   function atualizar(dt, t, deriva = 0) {
@@ -2282,6 +2342,8 @@ export function criarAlameda(mundo, atlas) {
     if (zInicio === null) zInicio = zA;
     const alvoPerto = Math.min(17, Math.max(0, zInicio - zA) * 2.4);
     if (alvoPerto > comuns.uPassoLuz.value) comuns.uPassoLuz.value = alvoPerto;
+
+    iluminar(zA, tempo);
 
     // O vão segue a câmera de lado com atraso (~1,25 s): o galho sai do caminho
     // do olhar devagar, como quem passa por baixo.
