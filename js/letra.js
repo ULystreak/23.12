@@ -103,6 +103,7 @@ export function criarLetra({ conteudo, som, amb }) {
   let acesa = -1;
   let quadro = 0;
   let faixa = som.estado?.indice ?? -1;
+  let indiceVerso = -1;
 
   // Troca o verso. A caixa e o fundo não piscam: só o texto entra. Ao esvaziar,
   // o texto antigo fica e some junto com a caixa.
@@ -126,7 +127,8 @@ export function criarLetra({ conteudo, som, amb }) {
 
   function acender(agora) {
     const lista = verso?.palavras || [];
-    let k = -1;
+    let k = acesa;
+    while (k >= 0 && lista[k].t > agora + ANTES_PALAVRA) k -= 1;
     while (k + 1 < lista.length && lista[k + 1].t <= agora + ANTES_PALAVRA) k += 1;
     if (k === acesa) return;
     pedacos[acesa]?.removeAttribute('data-agora');
@@ -135,17 +137,16 @@ export function criarLetra({ conteudo, som, amb }) {
   }
 
   function atualizar(t) {
-    const linhas = letras[som.estado?.indice] || [];
-    if (!som.estado?.tocando || !linhas.length || !(t > 0)) {
+    const linhas = letras[faixa];
+    if (!som.estado?.tocando || !linhas?.length || !(t > 0)) {
       mostrar(null);
       return;
     }
-    let achado = null;
-    for (const linha of linhas) {
-      if (linha.t > t + ANTES_VERSO) break;
-      achado = linha;
-    }
-    mostrar(achado);
+    // A letra já está em ordem. Recuar também cobre a repetição da faixa e a busca.
+    const ate = t + ANTES_VERSO;
+    while (indiceVerso >= 0 && linhas[indiceVerso].t > ate) indiceVerso--;
+    while (indiceVerso + 1 < linhas.length && linhas[indiceVerso + 1].t <= ate) indiceVerso++;
+    mostrar(linhas[indiceVerso] ?? null);
     acender(t);
   }
 
@@ -155,11 +156,13 @@ export function criarLetra({ conteudo, som, amb }) {
     quadro = 0;
     const t = som.segundos?.() || 0;
     atualizar(t);
-    if (som.estado?.tocando && t > 0) quadro = requestAnimationFrame(girar);
+    if (t > 0) ligar();
   }
 
   function ligar() {
-    if (!quadro) quadro = requestAnimationFrame(girar);
+    if (!quadro && som.estado?.tocando && letras[faixa]?.length) {
+      quadro = requestAnimationFrame(girar);
+    }
   }
 
   const pararTempo = som.aoTempo?.((_p, s) => {
@@ -170,10 +173,15 @@ export function criarLetra({ conteudo, som, amb }) {
     // Nenhum verso da faixa anterior sobrevive à troca.
     if ((som.estado?.indice ?? -1) !== faixa) {
       faixa = som.estado?.indice ?? -1;
+      indiceVerso = -1;
       mostrar(null);
     }
-    if (som.estado?.tocando) ligar();
-    else mostrar(null);
+    if (som.estado?.tocando && letras[faixa]?.length) ligar();
+    else {
+      cancelAnimationFrame(quadro);
+      quadro = 0;
+      mostrar(null);
+    }
   });
 
   return {

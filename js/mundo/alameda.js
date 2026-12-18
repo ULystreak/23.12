@@ -2385,15 +2385,38 @@ export function criarAlameda(mundo, atlas) {
     gsap.to(u, { value: 1, duration: d, ease: 'none', onUpdate: pintarNevoa, onComplete: pintarNevoa });
   }
 
-  /** Volta para a noite: uSurgir desce a 0 e a alameda deixa de ser desenhada (o céu do fim). */
-  function apagar(duracao = 2.4) {
+  // A viagem termina no céu dos livros. Só depois da dissolução a paisagem
+  // perde seus buffers. O céu, os livros e as pétalas do mundo são independentes.
+  const pararNivel = mundo.aoMudarNivel(aplicarNivel);
+  function descartar() {
+    pararNivel();
+    grupo.removeFromParent();
+    const geometrias = new Set();
+    const materiais = new Set();
+    for (const parte of grupo.children) {
+      if (parte.isInstancedMesh) parte.dispose();
+      geometrias.add(parte.geometry);
+      materiais.add(parte.material);
+    }
+    // As metades do cometa compartilham a geometria e o mapa.
+    for (const g of geometrias) g.dispose();
+    for (const m of materiais) m.dispose();
+    if (cometa) cometa.material.map.dispose();
+    for (const u of [uRuido, uCascaTex, uFlor]) u.value.dispose();
+    passe?.descartar();
+    grupo.clear();
+  }
+
+  function apagar(duracao = 2.4, aoApagar) {
     const u = comuns.uSurgir;
     gsap?.killTweensOf(u);
     const fim = () => {
       u.value = 0;
       pintarNevoa();
       apagada = true;
-      grupo.visible = false; // nada de árvore nem de chão: só o que é somado no céu
+      grupo.visible = false;
+      descartar();
+      aoApagar?.();
     };
     const d = Math.max(0, Number(duracao) || 0);
     if (!gsap || d === 0 || !surgido) {
@@ -2505,5 +2528,5 @@ function criarPasseAlameda({ THREE, renderer, camera, tamanho }, grupo) {
       camera.layers.mask = mascara;
     }
   }
-  return { desenhar, invalidar };
+  return { desenhar, invalidar, descartar: () => alvo.dispose() };
 }

@@ -393,6 +393,10 @@ async function rodar({ cenas, vp, motor, opcoes: op, rotulo, conteudo, videos })
       const q = await s.medirQuadros(2000);
       linhas.push(`quadros: ${q.fpsMedio} fps em média, p95 ${q.p95ms} ms, piores ${q.pioresMs.join(', ')} ms`);
     }
+    if (chegou && ultimaCena === 'menu' && !op.ate) {
+      // Só depois da dissolução. Reabrir itens da bolsa usa o céu do menu.
+      await s.page.waitForFunction(() => !window.__carta.ctx.mundo?.alameda, null, { timeout: 8000 });
+    }
     if (!chegou) falhas.push('não chegou à etapa pedida');
   } catch (erro) {
     const agora = await s.estado().catch(() => ({}));

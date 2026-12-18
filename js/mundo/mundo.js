@@ -683,7 +683,10 @@ export async function criarMundo(opcoes) {
     /** O céu do fim: a alameda volta para a noite e some; ficam o preto e o que é somado nele. */
     apagarAlameda(duracao) {
       ceuPreto = true;
-      alameda?.apagar(duracao);
+      alameda?.apagar(duracao, () => {
+        alameda = null;
+        mundo.alameda = null;
+      });
     },
     meteoros: null,
   };
@@ -743,14 +746,12 @@ export async function criarMundo(opcoes) {
       ]);
       alameda = criarAlameda(mundo, atlas);
       mundo.alameda = alameda;
-      mundo.aoMudarNivel((nivel) => alameda?.nivel(nivel));
       // Nasce da noite em 1,8 s; entrando por ?cena=, em 0,6 s.
       const duracao = amb.params?.has('cena') ? 0.6 : 1.8;
       alameda.pronta
         .then(() => {
           // O céu do fim pode ter chegado antes (?cena=menu): a alameda nem aparece.
-          if (ceuPreto) alameda?.apagar(0);
-          else alameda?.surgir(duracao);
+          if (!ceuPreto) alameda?.surgir(duracao);
           fundo.ligar();
         })
         .catch((erro) => {
