@@ -352,7 +352,6 @@ function criarVisor(ctx) {
   const calmo = !!amb?.reduzido;
   const dados = conteudo?.cartasChao || {};
   const rotulos = dados.rotulos || {};
-  const falhas = new Set(); // vídeos que não abriram: reabrem como cartão com o nome
   let aberto = false;
   let atual = null;
   let abafada = false;
@@ -423,8 +422,8 @@ function criarVisor(ctx) {
     const ouvir = (alvo, evento, fn, op) => alvo.addEventListener(evento, fn, { ...op, signal: sinal.signal });
     const focoAntes = document.activeElement;
     const { nome } = carta;
-    const tipo = falhas.has(carta.id) ? 'vazio' : carta.audio ? 'audio' : carta.video ? 'video' : carta.midias?.length ? 'galeria' : 'vazio';
-    let falhou = falhas.has(carta.id);
+    const tipo = carta.audio ? 'audio' : carta.video ? 'video' : carta.midias?.length ? 'galeria' : 'vazio';
+    let falhou = false; // Reabrir pela bolsa permite tentar de novo.
     let fechando = false;
     let terminou = false;
     let quadroId = 0;
@@ -466,7 +465,7 @@ function criarVisor(ctx) {
       const tinhaFoco = miolo.contains(document.activeElement);
       miolo.replaceChildren(cartao(carta, { semGlifo }));
       rodape.querySelector('.ui-coracao')?.remove();
-      rodape.querySelector('.postal-baixar')?.remove();
+      // Se o navegador não decodificar a mensagem, preserve o download.
       papel.classList.remove('visor-carregando', 'visor-pausado', 'visor-galeria');
       raiz.dataset.tipo = 'vazio';
       if (tinhaFoco) fechar.focus({ preventScroll: true });
@@ -476,7 +475,6 @@ function criarVisor(ctx) {
     const falhar = () => {
       if (falhou || fechando) return;
       falhou = true;
-      falhas.add(carta.id);
       alternar = null;
       cancelAnimationFrame(quadroId);
       videos.forEach(soltar);
@@ -613,6 +611,7 @@ function criarVisor(ctx) {
         if (fechando || falhou) return;
         if (erro?.name === 'NotAllowedError') {
           // O navegador não deixou tocar sozinho: o botão pede o toque dela.
+          voltarMusica();
           papel.classList.remove('visor-carregando');
           tocar.hidden = false;
           rotular(false);
@@ -740,9 +739,13 @@ function criarVisor(ctx) {
       ouvir(video, 'waiting', () => {
         if (!video.paused) papel.classList.add('visor-carregando');
       });
-      ouvir(video, 'play', retomarPintura);
+      ouvir(video, 'play', () => {
+        // O evento playing pode demorar enquanto a mensagem carrega.
+        if (!video.paused && !fechando && !falhou) abaixarMusica();
+        retomarPintura();
+      });
       ouvir(video, 'playing', () => {
-        if (!video.paused && !fechando) abaixarMusica();
+        if (!video.paused && !fechando && !falhou) abaixarMusica();
         retomarPintura();
         papel.classList.remove('visor-carregando', 'visor-pausado');
         if (document.activeElement === tocar) tela.focus({ preventScroll: true });

@@ -647,9 +647,8 @@ window.CONTEUDO = {
 
     // Os áudios, na ordem em que aparecem. Pode ter mais ou menos de três.
     itens: [
-      { titulo: 'Minha voz · 01', arquivo: '' },
-      { titulo: 'Minha voz · 02', arquivo: '' },
-      { titulo: 'Minha voz · 03', arquivo: '' },
+      { titulo: 'Ouça quando a gente brigar', arquivo: 'assets/audio/quando-a-gente-brigar.mp3' },
+      { titulo: 'Ouça quando duvidar do meu amor por você', arquivo: 'assets/audio/quando-duvidar-do-meu-amor.mp3' },
     ],
 
     // O que aparece no lugar de um áudio que ainda não tem arquivo.

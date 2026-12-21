@@ -185,6 +185,8 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
         Promise.all(todas.map((f) => fetch(f.arquivo, { method: 'HEAD' })
           .then((r) => {
             if (r.status === 404 || r.status === 410) descartar(f.indice);
+            // Conclui o fluxo vazio de HEAD antes que o Chromium o descarte.
+            return r.arrayBuffer();
           })
           .catch(() => {}))).then(() => resolve());
       };

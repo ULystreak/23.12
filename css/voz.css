@@ -352,8 +352,7 @@
 }
 .voz-aviso[hidden] { display: none; }
 .voz-item[data-estado="falhou"] .voz-aviso { color: var(--sakura); }
-.voz-item[data-estado="falhou"] .voz-barra,
-.voz-item[data-estado="falhou"] .voz-baixar { display: none; }
+.voz-item[data-estado="falhou"] .voz-barra { display: none; }
 
 /* O progresso: o fio vermelho como o do volume da música, com uma conta de luz. */
 .voz-barra {

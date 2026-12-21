@@ -6,11 +6,20 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   const gsap = window.gsap;
   const livro = new T.Group();
   livro.name = 'livro-' + indice;
-  const mapa = new T.Texture(capa);
+  // No WebKit, o SVG no DOM pode mudar de tamanho entre a alocação
+  // e o envio à GPU. Rasterize a capa do mistério em uma tela estável.
+  let arte = capa;
+  if (preto) {
+    arte = document.createElement('canvas');
+    arte.width = 710;
+    arte.height = 1000;
+    arte.getContext('2d').drawImage(capa, 0, 0, arte.width, arte.height);
+  }
+  const mapa = new T.Texture(arte);
   mapa.colorSpace = T.SRGBColorSpace;
   mapa.anisotropy = Math.min(4, mundo.renderer.capabilities.getMaxAnisotropy());
   mapa.needsUpdate = true;
-  const proporcao = capa.naturalWidth / capa.naturalHeight;
+  const proporcao = preto ? arte.width / arte.height : capa.naturalWidth / capa.naturalHeight;
   const recorte = new T.Vector2(Math.min(1, .71 / proporcao), Math.min(1, proporcao / .71)).divideScalar(zoom);
   const foco = capa.style.objectPosition.split(' ').map(n => n.endsWith('%') ? parseFloat(n) / 100 : .5);
   const u = {
