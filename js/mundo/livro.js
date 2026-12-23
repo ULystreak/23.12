@@ -167,13 +167,16 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   const reflexo = document.createElement('span');
   reflexo.className = 'livro-reflexo';
   frente.append(capa.cloneNode(), reflexo);
-  // A capa é recortada. O título e o fio ficam fora do recorte, na mesma projeção.
+  // A fumaça e o título acompanham a capa sem passar pelo recorte da arte.
   const titulo = botao.querySelector('.livro-yourname');
+  const fumaca = botao.querySelector('.livro-fumaca');
   let projecao = frente;
-  if (titulo) {
+  if (titulo || fumaca) {
     projecao = document.createElement('span');
     projecao.className = 'livro-projecao';
-    projecao.append(frente, titulo);
+    if (fumaca) projecao.append(fumaca);
+    projecao.append(frente);
+    if (titulo) projecao.append(titulo);
   }
   botao.append(projecao);
   let largura = 0;

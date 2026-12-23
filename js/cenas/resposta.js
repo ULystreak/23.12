@@ -154,6 +154,7 @@ export function criarDepois(ctx) {
   let folha = null;
   let campo = null;
   let aviso = null;
+  let semSalvar = null;
   let enviar = null;
   let outro = null;
   let aberta = false;
@@ -572,6 +573,10 @@ export function criarDepois(ctx) {
       class: 'resposta-guardar ui-pilula',
       dataset: { acao: 'resposta-guardar' },
     }, texto(rotulos.guardar) || 'Guardar');
+    semSalvar = el('button', {
+      type: 'button', hidden: true, class: 'resposta-outro',
+      dataset: { acao: 'resposta-sem-salvar' },
+    }, texto(rotulos.semSalvar) || 'Continuar sem salvar');
     enviar = el('a', {
       class: 'resposta-enviar ui-pilula',
       dataset: { tom: 'fio', acao: 'resposta-enviar' },
@@ -598,18 +603,17 @@ export function criarDepois(ctx) {
       campo,
       aviso,
       el('div', 'resposta-botoes', [guardar, enviar]),
+      semSalvar,
       outro,
     ]);
 
     // Cada tecla: guarda, avisa e atualiza o link.
     campo.addEventListener('input', () => {
-      if (guardado.gravar(campo.value)) avisar(campo.value.trim() ? texto(r.guardado) : '');
+      mostrarGravacao(guardado.gravar(campo.value));
       atualizar();
     });
-    guardar.addEventListener('click', () => {
-      guardado.gravar(campo.value); // vazio apaga a chave
-      aoGuardar?.();
-    });
+    guardar.addEventListener('click', tentarGuardar);
+    semSalvar.addEventListener('click', () => aoGuardar?.());
     // Quem manda é o toque dela: o navegador só segue o link que ela tocou.
     enviar.addEventListener('click', (e) => {
       if (!campo.value.trim()) {
@@ -631,7 +635,21 @@ export function criarDepois(ctx) {
         /* o aparelho recusou o compartilhar */
       }
     });
-    [guardar, enviar, outro].forEach(sentirToque);
+    [guardar, enviar, outro, semSalvar].forEach(sentirToque);
+  }
+
+  function mostrarGravacao(salvou) {
+    semSalvar.hidden = salvou;
+    if (salvou) avisar(campo.value.trim() ? texto(r.guardado) : '');
+    else if (!aviso.hasAttribute('data-erro') || aviso.textContent !== r.erroGuardar) {
+      avisar(texto(r.erroGuardar) || 'Não foi possível salvar. Copie o texto antes de sair.', true);
+    }
+  }
+
+  function tentarGuardar() {
+    const salvou = guardado.gravar(campo.value);
+    mostrarGravacao(salvou);
+    if (salvou) aoGuardar?.();
   }
 
   function avisar(msg, erro = false) {
@@ -700,7 +718,7 @@ export function criarDepois(ctx) {
     if (!aberta) return;
     if (e.key === 'Escape' && reescrevendo) {
       e.preventDefault();
-      aoGuardar?.();
+      tentarGuardar();
       return;
     }
     if (e.key !== 'Tab') return;
@@ -732,7 +750,7 @@ export function criarDepois(ctx) {
     if (fileira.length) gsap.to(fileira, { autoAlpha: 0, duration: 0.3, overwrite: true });
     cobrir(0.8);
     som?.efeito?.('papel');
-    avisar(campo.value.trim() ? texto(r.guardado) : '');
+    mostrarGravacao(guardado.ler() === (campo.value.trim() ? campo.value : ''));
     atualizar();
     aoViewport();
     if (calmo) {
@@ -809,7 +827,7 @@ export function criarDepois(ctx) {
     if (aberta || reescrevendo || ctx.inventario?.aberto || !temResposta) return;
     reescrevendo = true;
     const fora = (e) => {
-      if (!folha.contains(e.target)) aoGuardar?.();
+      if (!folha.contains(e.target)) tentarGuardar();
     };
     try {
       abrirFolha();

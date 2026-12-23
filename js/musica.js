@@ -1326,6 +1326,7 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
   /* ---- API do mini ---------------------------------------------------------------- */
 
   function mostrarMini() {
+    conferirArquivos(); // Entrada direta em uma cena, sem passar pela senha.
     if (!mini || !validas().length || semBotao() || !montarMini()) return;
     if (!mini.hidden && !escondendo) return;
     // Se estava sumindo, volta de onde está.
@@ -1356,7 +1357,5 @@ export function criarMusica({ conteudo, som, amb, recursos, mini }) {
   som?.aoMudar?.((e) => {
     if (e?.falhou && e.indice >= 0) descartar(e.indice);
   });
-  conferirArquivos();
-
-  return { escolher, mostrarMini, esconderMini };
+  return { escolher, mostrarMini, esconderMini, conferirArquivos };
 }

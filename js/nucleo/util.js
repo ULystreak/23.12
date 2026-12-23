@@ -249,6 +249,16 @@ export function enderecoDaCena(cena, extra = {}, som = null) {
   return `${location.pathname}?${params.toString()}`;
 }
 
+// O convite e o céu final oferecem as mesmas partes, na ordem da viagem.
+export function linksDaViagem({ conteudo, diretor, som }) {
+  return Object.entries(conteudo.menu?.partes || {})
+    .filter(([cena, nome]) => nome && diretor.disponivel(cena, conteudo))
+    .map(([cena, nome]) => el('a', {
+      href: enderecoDaCena(cena, {}, som?.estado?.tocando ? som : null),
+      dataset: { cena },
+    }, nome));
+}
+
 // Guarda a fração entre quadros para evitar cair a 45 fps em uma tela de 90 Hz.
 // Não acumula quadros durante uma pausa.
 export function ritmoDeQuadros(fps = 60, tolerancia = 1) {

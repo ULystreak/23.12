@@ -1,9 +1,8 @@
 /* ============================================================================
    MENU: o céu do fim
    ============================================================================
-   A última cena. O nome ficou por contrato (a cena 'menu' do diretor, a etapa
-   'menu:menu', ?cena=menu, a pílula data-acao="menu-ir"), mas aqui não há mais
-   menu: a folha da carta final vai embora, ele some, o título fica
+   A última cena. O botão do céu reabre as partes da viagem sem passar pela
+   senha. A folha da carta final vai embora, ele some, o título fica
    no alto e o céu preto fica com os meteoros que se partem e com um yin-yang
    de partículas, com a cara da lua, que o dedo dela desmancha e que se refaz
    (js/mundo/yinyang.js, pedido só aqui).
@@ -15,7 +14,7 @@
    conteudo.menu.livros. Exporta cenaMenu(ctx, { frio }), que nunca resolve.
    ========================================================================== */
 
-import { el, svg, espera } from '../nucleo/util.js';
+import { el, svg, espera, linksDaViagem } from '../nucleo/util.js';
 import { comoPromise, ocultarPalavras } from '../nucleo/movimento.js';
 import { criarDepois } from './resposta.js';
 
@@ -40,18 +39,48 @@ const YIN_YANG = `<svg class="menu-yinyang" viewBox="-60 -60 120 120" aria-hidde
   <circle class="menu-yy-aro" r="50"/>
 </svg>`;
 
-function abrirMisterio(botao, imagem, calmo) {
+const setaVoltar = () => svg('<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>');
+
+function montarMenuDaViagem(secao, ctx) {
+  if (!ctx.conteudo.menu?.partes) return;
+  const abrir = el('button', {
+    type: 'button', class: 'ui-pilula menu-revisitar', 'aria-haspopup': 'dialog',
+    dataset: { acao: 'revisitar', tom: 'fio' },
+  }, [
+    svg('<svg class="ui-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>'),
+    'Ir para o menu',
+  ]);
+  const titulo = el('h2', { id: 'viagem-titulo', tabindex: '-1' }, 'Nossa viagem');
+  const partes = el('nav', { 'aria-label': 'Capítulos' });
+  const voltar = el('button', { type: 'button', class: 'viagem-voltar' }, [setaVoltar(), 'Voltar aos livros']);
+  const dialogo = el('dialog', { class: 'menu-viagem', 'aria-labelledby': titulo.id },
+    el('div', { class: 'ui-folha viagem-conteudo', dataset: { tom: 'noite' } }, [titulo, partes, voltar]));
+  abrir.onclick = () => {
+    // A música pode ter mudado desde a última abertura.
+    partes.replaceChildren(...linksDaViagem(ctx));
+    dialogo.showModal();
+    dialogo.scrollTop = 0;
+    titulo.focus({ preventScroll: true });
+  };
+  voltar.onclick = () => dialogo.close();
+  dialogo.onclick = e => {
+    if (e.target === dialogo || e.target.closest('a')) dialogo.close();
+  };
+  dialogo.onclose = () => abrir.focus({ preventScroll: true });
+  secao.append(abrir, dialogo);
+}
+
+function abrirMisterio(botao, livro, calmo, som, ampliar) {
   const gsap = window.gsap;
   const origem = (botao.querySelector('.livro-arte') || botao).getBoundingClientRect();
-  const fechar = el('button', { class: 'misterio-fechar', 'aria-label': 'Fechar livro', texto: '×' });
-  const pagina = lado => el('div', 'misterio-pagina misterio-' + lado);
-  const esquerda = pagina('esquerda');
-  const direita = pagina('direita');
-  const capa = el('div', 'misterio-capa', [
-    el('img', { src: imagem, alt: '', draggable: 'false' }), esquerda,
-  ]);
-  const folhas = [0, 1, 2].map(() => el('div', 'misterio-folha'));
-  const volume = el('div', 'misterio-volume', [direita, ...folhas, capa]);
+  const fechar = el('button', {
+    type: 'button', class: 'misterio-fechar ui-pilula', 'aria-label': 'Voltar aos livros',
+  }, [setaVoltar(), 'Voltar']);
+  const videos = livro.videos?.filter(v => v.arquivo) || [];
+  const pagina = el('div', { class: 'misterio-pagina', 'aria-live': 'polite' });
+  const capa = el('img', { class: 'misterio-capa', src: livro.imagem, alt: '', draggable: 'false' });
+  const folha = el('div', { class: 'misterio-folha', 'aria-hidden': 'true' });
+  const volume = el('div', 'misterio-volume', [pagina, folha, capa]);
   const palco = el('div', 'misterio-palco', volume);
   const dialogo = el('dialog', { class: 'misterio', 'aria-label': 'Livro misterioso' }, [palco, fechar]);
   document.body.append(dialogo);
@@ -60,51 +89,170 @@ function abrirMisterio(botao, imagem, calmo) {
   const caixa = volume.getBoundingClientRect();
   const dx = origem.left + origem.width/2 - caixa.left;
   const dy = origem.top + origem.height/2 - caixa.top - caixa.height/2;
-  const voltar = () => {
-    botao.classList.remove('livro-ausente');
-    dialogo.close();
-    dialogo.remove();
-    animacao.kill();
-  };
-  const animacao = gsap.timeline({ onReverseComplete: voltar });
-  // A capa muda de face quando fica de perfil, inclusive ao fechar.
-  gsap.set(capa, { z: 5, rotationY: 0 });
-  folhas.forEach((folha, i) => gsap.set(folha, { z: i + 1, rotationY: 0 }));
-  const dur = calmo ? .22 : .86;
-  animacao.fromTo(dialogo, { '--sombra': 0 }, { '--sombra': .88, duration: dur }, 0)
-    .from(fechar, { opacity: 0, duration: .2 }, 0)
-    .fromTo(volume, {
-      xPercent: -50, x: dx, y: dy, scale: origem.width/caixa.width, rotationX: 0,
-    }, {
-      x: 0, y: 0, scale: calmo ? 1 : 1.16, rotationX: calmo ? 0 : -5,
-      duration: dur, ease: 'power3.inOut',
-    }, 0)
-    .to(volume, { xPercent: 0, scale: 1, rotationX: 0, duration: dur, ease: 'power2.inOut' }, dur)
-    .to(capa, { z: 0, rotationY: -180, duration: dur, ease: 'power2.inOut' }, dur)
-    .set(capa.querySelector('img'), { visibility: 'hidden' }, dur*1.5)
-    .set(capa, { zIndex: 1 }, dur*1.5)
-    .set(folhas, { zIndex: 2 }, dur*1.5)
-    .to(folhas.slice().reverse(), {
-      z: 0, rotationY: -180, duration: dur*.85, stagger: dur*.09, ease: 'power2.inOut',
-    }, dur*1.17)
-    .from(direita, { filter: 'brightness(.48)', duration: dur, ease: 'power2.out' }, dur*1.25);
-  animacao.set(folhas, { visibility: 'hidden' }, dur*2.2);
-  const sair = () => {
-    if (animacao.time() === 0) voltar();
-    else animacao.timeScale(1.65).reverse();
-  };
+  let indice = 0;
+  let video = null;
+  let virando = true;
+  let saindo = false;
+  let retomar = false;
+  let movimento;
+  const dur = calmo ? .15 : .68;
+
+  function pararVideo() {
+    if (!video) return;
+    video.onplay = video.onerror = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video = null;
+  }
+
+  function montar(i) {
+    pararVideo();
+    indice = i;
+    const anterior = el('button', { type: 'button', texto: '‹ Anterior', onclick: () => virar(-1) });
+    const proxima = el('button', { type: 'button', texto: i ? 'Próxima ›' : 'Virar a página ›', onclick: () => virar(1) });
+    const numero = el('span', { class: 'misterio-numero', texto: i + ' / ' + videos.length });
+    const rodape = el('div', 'misterio-rodape');
+    pagina.replaceChildren();
+    if (!i) {
+      const fio = svg('<svg viewBox="0 0 200 40" aria-hidden="true"><path d="M1 23Q34 13 67 24T109 16C115 1 95 0 100 16C93 1 80 10 91 21Q99 31 125 22T199 23" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>');
+      pagina.append(el('div', 'misterio-carta', [
+        el('small', { texto: '23 · 12 · 2026' }), fio,
+        el('p', { texto: livro.dedicatoria }), el('span', { texto: '♥' }),
+      ]));
+      if (videos.length) rodape.append(proxima);
+    } else {
+      const item = videos[i - 1];
+      const titulo = item.titulo || 'Vídeo ' + i;
+      video = el('video', { controls: true, playsinline: true, preload: 'metadata', 'aria-label': titulo });
+      const quadro = el('div', 'misterio-video', video);
+      video.onplay = () => {
+        if (som.estado.tocando) {
+          retomar = true;
+          som.pausar();
+        }
+      };
+      video.onerror = () => {
+        quadro.replaceChildren(el('button', { texto: 'Tentar de novo', onclick: () => montar(i) }),
+          el('a', { href: item.arquivo, download: '', texto: 'Baixar vídeo' }));
+      };
+      video.src = item.arquivo;
+      pagina.append(el('h2', { texto: titulo }));
+      if (item.desenho) {
+        const desenho = el('button', {
+          type: 'button', class: 'misterio-desenho', 'aria-label': 'Ampliar desenho',
+          onclick() {
+            video.pause();
+            ampliar(item.desenho, item.descricao);
+          },
+        }, [
+          el('img', { src: item.desenho, alt: item.descricao }),
+          el('span', { texto: 'Ampliar desenho' }),
+        ]);
+        pagina.append(el('div', 'misterio-dupla', [quadro, desenho]));
+      } else pagina.append(quadro);
+      rodape.append(anterior, numero);
+      if (i < videos.length) rodape.append(proxima);
+    }
+    pagina.append(rodape);
+  }
+
+  function pronto() {
+    virando = false;
+    pagina.inert = false;
+    if (indice) video?.focus({ preventScroll: true });
+    else pagina.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function virar(sentido) {
+    const destino = indice + sentido;
+    if (virando || saindo || destino < 0 || destino > videos.length) return;
+    virando = true;
+    pagina.inert = true;
+    video?.pause();
+    som.efeito('papel');
+    movimento = gsap.timeline({ onComplete: pronto });
+    if (calmo) {
+      movimento.to(pagina, { opacity: 0, duration: dur }).call(() => montar(destino))
+        .to(pagina, { opacity: 1, duration: dur });
+      return;
+    }
+    // O texto e o vídeo giram com o papel. Troca o conteúdo com a folha de perfil.
+    const avanca = sentido > 0;
+    const perfil = { rotationY: -90, skewY: -4, filter: 'brightness(.66)' };
+    const plana = { rotationY: 0, skewY: 0, filter: 'brightness(1)' };
+    movimento.set(folha, { autoAlpha: 1, zIndex: avanca ? 0 : 2, ...plana })
+      .set(pagina, { zIndex: 1 })
+      .to(avanca ? pagina : folha, { ...perfil, duration: .38, ease: 'power2.in' })
+      .call(() => montar(destino))
+      .set(folha, avanca ? { zIndex: 2, ...perfil } : { zIndex: 0, ...plana })
+      .set(pagina, avanca ? plana : perfil)
+      .to(folha, { rotationY: avanca ? -175 : 0, autoAlpha: 0, duration: .38, ease: 'power2.out' })
+      .to(pagina, { ...plana, duration: .38, ease: 'power2.out' }, '<')
+      .set(pagina, { clearProps: 'transform,filter,zIndex' });
+  }
+
+  montar(0);
+  pagina.inert = true;
+  movimento = gsap.timeline({ onComplete: pronto })
+    .fromTo(dialogo, { '--sombra': 0 }, { '--sombra': .91, duration: dur }, 0)
+    .from(volume, { x: calmo ? 0 : dx, y: calmo ? 0 : dy, scale: calmo ? 1 : origem.width / caixa.width,
+      opacity: 0, duration: dur, ease: 'power3.inOut' }, 0)
+    .to(capa, { rotationY: calmo ? 0 : -170, duration: dur, ease: 'power2.inOut' })
+    .to(capa, { autoAlpha: 0, duration: dur * .45 }, dur * 1.55);
+
+  function sair() {
+    if (saindo) return;
+    saindo = true;
+    movimento.kill();
+    pararVideo();
+    pagina.inert = true;
+    if (retomar) som.retomar();
+    gsap.timeline({ onComplete() {
+      botao.classList.remove('livro-ausente');
+      dialogo.close();
+      dialogo.remove();
+      botao.focus({ preventScroll: true });
+    } })
+      .set(folha, { autoAlpha: 0 })
+      .to(capa, { rotationY: 0, autoAlpha: 1, duration: dur * .6 })
+      .to(volume, { x: calmo ? 0 : dx, y: calmo ? 0 : dy, scale: calmo ? 1 : origem.width / caixa.width,
+        opacity: 0, duration: dur * .6 })
+      .to(dialogo, { '--sombra': 0, duration: dur * .6 }, '<');
+  }
   fechar.onclick = sair;
   dialogo.oncancel = e => { e.preventDefault(); sair(); };
   dialogo.onclick = e => { if (e.target === palco || e.target === dialogo) sair(); };
+  dialogo.onkeydown = e => {
+    if (e.target === video || e.repeat) return;
+    if (e.key === 'ArrowRight') virar(1);
+    if (e.key === 'ArrowLeft') virar(-1);
+  };
+  let inicio;
+  volume.addEventListener('touchstart', e => {
+    inicio = e.touches.length === 1 && !e.target.closest('video,button,a') ? e.touches[0] : null;
+  }, { passive: true });
+  volume.addEventListener('touchend', e => {
+    if (!inicio) return;
+    const x = e.changedTouches[0].clientX - inicio.clientX;
+    const y = e.changedTouches[0].clientY - inicio.clientY;
+    if (Math.abs(x) > Math.max(50, Math.abs(y) * 1.5)) virar(x < 0 ? 1 : -1);
+    inicio = null;
+  }, { passive: true });
 }
 
-function montarLivros(secao, livros, calmo, mundo) {
+function montarLivros(secao, livros, calmo, mundo, som) {
   if (!livros?.length) return;
   const foto = el('img', { alt: '' });
   const visor = el('dialog', { class: 'livro-visor', 'aria-label': 'Capa ampliada' }, [
     foto, el('button', { type: 'button', 'aria-label': 'Fechar', texto: '×' }),
   ]);
   visor.addEventListener('click', () => visor.close());
+  function ampliar(src, alt) {
+    foto.src = src;
+    foto.alt = alt || '';
+    visor.showModal();
+  }
   secao.append(visor);
   const lados = ['esquerda', 'direita', 'centro'].map((lado) => {
     const grupo = el('div', 'livros livros-' + lado);
@@ -119,13 +267,19 @@ function montarLivros(secao, livros, calmo, mundo) {
       el('span', 'livro-verso'), el('span', 'livro-folhas'), el('span', 'livro-lombo'),
       el('span', 'livro-topo'), el('span', 'livro-capa', capa),
     ]);
+    if (misterio) {
+      const fumaca = el('span', { class: 'livro-fumaca', 'aria-hidden': 'true' });
+      // Seis ondas de cada lado, já em fases diferentes ao aparecer o livro.
+      for (let n = 0; n < 12; n++) {
+        fumaca.append(el('i', { style: { animationDelay: `-${n * .53}s` } }));
+      }
+      volume.prepend(fumaca);
+    }
     const botao = el('button', {
       class: misterio ? 'livro livro-preto' : 'livro', type: 'button', 'aria-label': misterio ? 'Abrir livro misterioso' : 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
       onclick() {
-        if (misterio) return abrirMisterio(botao, imagem, calmo);
-        foto.src = capa.currentSrc || capa.src;
-        foto.alt = alt;
-        visor.showModal();
+        if (misterio) return abrirMisterio(botao, livro, calmo, som, ampliar);
+        ampliar(capa.currentSrc || capa.src, alt);
       },
     }, volume);
     if (livro.tema === 'yourname') {
@@ -275,7 +429,8 @@ export async function cenaMenu(ctx, { frio = false } = {}) {
     secao.append(cabecalho);
     gsap.from(cabecalho, { opacity: 0, duration: calmo ? .4 : 1.2 });
   }
-  montarLivros(secao, ctx.conteudo.menu?.livros, calmo, mundo);
+  montarLivros(secao, ctx.conteudo.menu?.livros, calmo, mundo, ctx.som);
+  montarMenuDaViagem(secao, ctx);
 
   // O céu é o fim: a cena nunca termina, e o diretor não segue depois dela.
   await new Promise(() => {});

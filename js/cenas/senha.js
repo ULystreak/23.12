@@ -19,7 +19,7 @@
    Não é segurança: o código está em content.js (senha.codigo). É um ritual.
    ========================================================================== */
 
-import { ritmoDeQuadros, el, svg, espera, enderecoDaCena } from '../nucleo/util.js';
+import { ritmoDeQuadros, el, svg, espera, enderecoDaCena, linksDaViagem } from '../nucleo/util.js';
 import { curvas, comoPromise } from '../nucleo/movimento.js';
 import { aquecerAbertura } from './abertura.js';
 
@@ -385,6 +385,8 @@ export async function cenaSenha(ctx) {
   try {
     await aceita;
     diretor.etapa('senha-certa');
+    // Aproveita o convite para conferir as músicas, sem iniciar pedidos durante a contagem.
+    ctx.musica?.conferirArquivos?.();
     // O toque no campo é o primeiro gesto dela.
     som?.destravar?.();
     raiz.removeEventListener('click', aoTocar);
@@ -597,11 +599,7 @@ async function convidar(ctx, texto) {
     const voltar = el('button', { type: 'button', class: 'convite-menu' }, 'Voltar');
     const cabecalho = el('h2', { id: 'convite-capitulos', tabindex: '-1' }, 'Nossa viagem');
     const capitulos = el('nav', { class: 'convite-partes', 'aria-label': 'Capítulos', hidden: true }, cabecalho);
-    const link = (cena, nome) => el('a', { href: enderecoDaCena(cena) }, nome);
-    for (const [cena, nome] of Object.entries(ctx.conteudo.menu?.partes || {})) {
-      if (nome && ctx.diretor.disponivel(cena, ctx.conteudo)) capitulos.append(link(cena, nome));
-    }
-    capitulos.append(link('menu', 'Ver os livros'), voltar);
+    capitulos.append(...linksDaViagem(ctx), el('a', { href: enderecoDaCena('menu') }, 'Ver os livros'), voltar);
     tela.append(capitulos);
     function alternar(aberto) {
       mensagem.classList.add('revista');

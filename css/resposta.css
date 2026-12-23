@@ -447,7 +447,7 @@
 .depois[data-teclado] .contador { visibility: hidden; }
 /* O aviso de erro continua à vista: é a resposta ao toque dela. */
 .depois[data-teclado] .resposta-aviso:not([data-erro]),
-.depois[data-teclado] .resposta-outro { display: none; }
+.depois[data-teclado] [data-acao="resposta-compartilhar"] { display: none; }
 .depois[data-teclado] .resposta {
   top: calc(var(--depois-topo) + 16px);
   max-height: calc(var(--depois-vista) - var(--depois-topo) - 26px);

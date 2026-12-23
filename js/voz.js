@@ -37,7 +37,8 @@ const PADRAO = {
   baixar: 'Baixar',
   fechar: 'Fechar',
   progresso: 'Onde o áudio está',
-  falhou: 'Este áudio não abriu. Tente de novo mais tarde.',
+  falhou: 'Toque em reproduzir para tentar de novo.',
+  tentar: 'Tentar de novo',
 };
 
 const ICONE_TOCAR = '<svg class="ui-icone voz-i-tocar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.6-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>';
@@ -170,7 +171,7 @@ export function criarVoz(ctx) {
   const resolvedores = [];
 
   const item = () => ({ id: ID, tipo: 'voz', titulo, fixo: true, abrir: () => abrirCartao() });
-  const tocando = (f) => !!f.audio && !f.audio.paused;
+  const tocando = (f) => !f.falhou && !!f.audio && !f.audio.paused;
 
   /* ---- a música abaixa enquanto ele fala ---- */
 
@@ -250,7 +251,8 @@ export function criarVoz(ctx) {
       algum ||= toca;
       f.no.toggleAttribute('data-tocando', toca);
       // O rótulo diz o que o toque faz agora (sem aria-pressed: rótulo e estado não se somam).
-      f.botao.setAttribute('aria-label', `${toca ? r('pausar') : r('tocar')}: ${f.nome}`);
+      const acao = f.falhou ? 'tentar' : toca ? 'pausar' : 'tocar';
+      f.botao.setAttribute('aria-label', `${r(acao)}: ${f.nome}`);
     }
     raiz?.toggleAttribute('data-tocando', algum);
     if (algum) {
@@ -266,25 +268,31 @@ export function criarVoz(ctx) {
   function marcarFalha(f) {
     if (f.falhou || !f.no) return;
     f.falhou = true;
-    const tinhaFoco = f.no.contains(document.activeElement);
+    f.audio?.pause();
     f.no.dataset.estado = 'falhou';
-    f.botao.disabled = true;
     f.controle.disabled = true;
     f.tempo.textContent = '';
     f.aviso.textContent = r('falhou');
     f.aviso.hidden = false;
     if (anuncio) anuncio.textContent = `${f.nome}. ${r('falhou')}`;
-    // O botão desabilitado perde o foco: ele vai para o próximo que ainda toca, ou para o fechar.
-    if (tinhaFoco && aberto) {
-      const proximo = faixas.find((x) => x.botao && !x.botao.disabled)?.botao || botaoFechar;
-      proximo?.focus({ preventScroll: true });
-    }
     pintarEstado();
   }
 
   /* ---- os áudios ---- */
 
   function prepararAudio(f) {
+    // Reutiliza o mesmo elemento e seus ouvintes. As outras faixas mantêm a posição.
+    if (f.falhou && f.audio) {
+      f.falhou = false;
+      f.duracao = 0;
+      f.dito = '';
+      f.no.dataset.estado = 'pronto';
+      f.aviso.hidden = true;
+      f.controle.removeAttribute('aria-valuetext');
+      f.audio.load();
+      pintarEstado();
+      return;
+    }
     if (f.audio || !f.arquivo || !f.no) return;
     const a = new Audio();
     a.preload = 'metadata';
@@ -314,6 +322,7 @@ export function criarVoz(ctx) {
   }
 
   function alternar(f) {
+    if (f.falhou) prepararAudio(f);
     const a = f.audio;
     if (!a || f.falhou) return;
     if (!a.paused) {

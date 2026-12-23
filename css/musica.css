@@ -319,6 +319,8 @@
   -webkit-user-drag: none;
   pointer-events: none;
 }
+/* A arte do Pitbull é horizontal e tem texto até as duas bordas. */
+.car-capa img[src$="hotel-room-service.png"] { object-fit: contain; background: #090909; }
 /* A luz que vem de baixo: um véu de chama na base da capa, só na do centro. */
 .car-capa::before {
   content: "";

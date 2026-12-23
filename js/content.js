@@ -126,10 +126,10 @@ window.CONTEUDO = {
     // 'teamo'). Pode pôr mais ou menos linhas; [] = nenhuma resposta, todo
     // chute errado mostra só o aviso de cima.
     palpites: [
-      { se: '2312', diz: '[esse é o dia, não a senha]' },
-      { se: '23122004', diz: '[a data inteira também não]' },
-      { se: '22', diz: '[22 é a idade, não a senha]' },
-      { se: 'te amo', diz: '[eu também. mas não é isso]' },
+      { se: '2312', diz: 'esse é o dia, não a senha' },
+      { se: '23122004', diz: 'a data inteira também não' },
+      { se: '22', diz: '22 é a idade, não a senha' },
+      { se: 'te amo', diz: 'eu também. mas não é isso' },
     ],
 
     // Nome do campo, lido em voz alta por leitores de tela (não aparece escrito).
@@ -329,7 +329,7 @@ window.CONTEUDO = {
         titulo: 'Hotel Room Service (FNZ Remix)',
         artista: 'Pitbull',
         arquivo: 'assets/music/hotel-room-service.mp3',
-        capa: '',
+        capa: 'assets/music/hotel-room-service.png',
       },
 
       // PARA ADICIONAR OUTRA MÚSICA: copie o bloco abaixo, tire as duas barras
@@ -427,14 +427,14 @@ window.CONTEUDO = {
       },
       {
         tipo: 'texto',
-        texto: '[Você falava rápido, ria no meio do susto e fingia que não estava com medo. Eu fingia que estava prestando atenção no mapa. Não estava.]',
+        texto: 'Você falava rápido, ria no meio do susto e fingia que não estava com medo. Eu fingia que estava prestando atenção no mapa. Não estava.',
       },
       {
         tipo: 'imagem',
         // Quando existir: 'assets/images/poppy-1.webp'
         arquivo: '',
-        alt: '[Captura de tela de uma das nossas primeiras partidas]',
-        legenda: '[A primeira vez que a gente jogou junto.]',
+        alt: 'Captura de tela de uma das nossas primeiras partidas',
+        legenda: 'A primeira vez que a gente jogou junto.',
       },
       {
         tipo: 'cena',
@@ -463,8 +463,8 @@ window.CONTEUDO = {
         tipo: 'imagem',
         // Quando existir: 'assets/images/poppy-2.webp'
         arquivo: '',
-        alt: '[Outra captura de tela do jogo]',
-        legenda: '[Essa aqui eu guardei sem você saber.]',
+        alt: 'Outra captura de tela do jogo',
+        legenda: 'Essa aqui eu guardei sem você saber.',
       },
       {
         tipo: 'texto',
@@ -543,7 +543,7 @@ window.CONTEUDO = {
       {
         tipo: 'imagem-cheia',
         arquivo: 'assets/images/yourname-encontro.webp',
-        alt: '[Duas pessoas se encontrando no alto de uma montanha, no fim da tarde]',
+        alt: 'Duas pessoas se encontrando no alto de uma montanha, no fim da tarde',
       },
       {
         tipo: 'texto',
@@ -553,8 +553,8 @@ window.CONTEUDO = {
         tipo: 'imagem',
         // Quando existir: 'assets/images/yourname-escadaria.webp'
         arquivo: '',
-        alt: '[Uma escadaria numa rua tranquila]',
-        legenda: '[A escadaria onde tudo se resolve.]',
+        alt: 'Uma escadaria numa rua tranquila',
+        legenda: 'A escadaria onde tudo se resolve.',
       },
       {
         tipo: 'par',
@@ -572,7 +572,7 @@ window.CONTEUDO = {
         tipo: 'imagem',
         // Quando existir: 'assets/images/yourname-cordao.webp'
         arquivo: '',
-        alt: '[Um cordão trançado vermelho]',
+        alt: 'Um cordão trançado vermelho',
         legenda: '',
       },
       {
@@ -663,7 +663,7 @@ window.CONTEUDO = {
       baixar: 'Baixar',
       fechar: 'Fechar',
       progresso: 'Onde o áudio está',
-      falhou: 'Este áudio não abriu. Tente de novo mais tarde.',
+      falhou: 'Toque em reproduzir para tentar de novo.',
     },
   },
 
@@ -817,7 +817,7 @@ window.CONTEUDO = {
     // aparece se ela demorar uns segundos (se ela não fizer nada, o fio se liga
     // sozinho logo depois). Está entre colchetes porque é um exemplo: troque
     // pela sua frase. Vazio ('') = sem dica.
-    dicaFio: '[Leva o fio até ele.]',
+    dicaFio: 'Leva o fio até ele.',
     quadros: [
       {
         imagem: 'assets/images/encontro-mitsuha-costas.webp',
@@ -909,7 +909,7 @@ window.CONTEUDO = {
     rotulo: 'dias até aqui',
 
     // A sua frase, que aparece embaixo do contador (opcional; '' = sem frase).
-    frase: '[Os próximos eu quero ver de perto.]',
+    frase: 'Os próximos eu quero ver de perto.',
   },
 
   /* --------------------------------------------------------------------------
@@ -933,7 +933,7 @@ window.CONTEUDO = {
     whatsapp: '5511961922722',
 
     // O convite, no alto da folha.
-    convite: '[Agora é a sua vez. Escreve o que você quiser me dizer.]',
+    convite: 'Agora é a sua vez. Escreve o que você quiser me dizer.',
 
     // O que aparece apagado dentro da folha antes de ela escrever (opcional).
     dica: 'Escreve aqui…',
@@ -944,6 +944,7 @@ window.CONTEUDO = {
 
     // Avisos pequenos embaixo do texto.
     guardado: 'Guardado aqui, só neste aparelho.',
+    erroGuardar: 'Não consegui salvar neste aparelho. Copie o texto antes de sair.',
     vazio: 'Escreve alguma coisa primeiro.',
     enviando: 'Abrindo o WhatsApp… é só apertar enviar.',
 
@@ -952,6 +953,7 @@ window.CONTEUDO = {
       enviar: 'Enviar para ele',
       outro: 'enviar de outro jeito',
       guardar: 'Guardar',
+      semSalvar: 'Continuar sem salvar',
       // No fim de tudo, o botão que abre a folha de novo.
       reabrir: 'Escrever de volta',
       // Nomes lidos em voz alta por leitores de tela (não aparecem escritos).
@@ -1006,6 +1008,18 @@ window.CONTEUDO = {
       },
       {
         tema: 'misterio', imagem: 'assets/images/livro-misterio.svg',
+        dedicatoria: 'Larissa,\n\nvocê seguiu o fio vermelho até aqui. Agora é a minha vez de aparecer do outro lado.',
+        // Cada novo vídeo vira uma página, na ordem desta lista.
+        videos: [
+          { titulo: 'Pra você, gatinha', arquivo: 'assets/videos/meu-video-01.mp4' },
+          {
+            titulo: 'Naruto e o desenho do Obito',
+            arquivo: 'assets/videos/naruto.mp4',
+            desenho: 'assets/images/desenho-obito.jpeg',
+            descricao: 'Desenho a lápis de dois personagens em uma folha de caderno pautada.',
+          },
+          { titulo: 'meu ultimo recado para voce', arquivo: 'assets/videos/meu-ultimo-recado.mp4' },
+        ],
         alt: 'Livro preto com um ponto de interrogação dourado',
         lombada: 0x080808, fita: '#080808',
       },
@@ -1027,7 +1041,7 @@ window.CONTEUDO = {
     saudade: {
       rotulo: 'Sempre que sentir saudade',
       // A sua frase embaixo do botão (opcional; '' = sem frase).
-      frase: '[Eu estou na outra ponta do fio.]',
+      frase: 'Eu estou na outra ponta do fio.',
       // Um texto que já vem escrito na conversa para ela enviar (opcional;
       // '' = a conversa abre em branco).
       mensagem: '',
@@ -1036,8 +1050,8 @@ window.CONTEUDO = {
     // AS REFERÊNCIAS: passam uma vez, na primeira chegada, e depois ficam no
     // caderninho do chão.
     // O bilhete que abre e o que fecha a fila ('' = sem bilhete).
-    abertura: '[Esta carta foi feita de coisas nossas. Olha de onde veio cada uma.]',
-    fecho: '[Feito para você, com todo o meu amor.]',
+    abertura: 'Esta carta foi feita de coisas nossas. Olha de onde veio cada uma.',
+    fecho: 'Feito para você, com todo o meu amor.',
 
     // Para pôr mais uma, copie um bloco { ... } e troque os textos.
     //   titulo: o nome da obra (obrigatório).
@@ -1050,21 +1064,21 @@ window.CONTEUDO = {
         titulo: 'O fio vermelho do destino',
         de: 'akai ito · uma lenda do Japão',
         sobre: 'Um fio vermelho que ninguém vê, amarrado no dedo mindinho, liga duas pessoas que vão se encontrar. Ele estica e embaraça, mas não arrebenta.',
-        dele: '[Foi ele que te trouxe até aqui.]',
+        dele: 'Foi ele que te trouxe até aqui.',
         icone: 'laco',
       },
       {
         titulo: 'Your Name',
         de: 'Kimi no Na wa · filme de Makoto Shinkai, 2016',
         sobre: 'Dois desconhecidos trocam de lugar em sonho e se procuram sem lembrar o nome um do outro. O cordão trançado e o cometa vêm de lá.',
-        dele: '[O nosso filme.]',
+        dele: 'O nosso filme.',
         icone: 'cometa',
       },
       {
         titulo: 'Poppy Playtime',
         de: 'jogo da Mob Entertainment, 2021',
         sobre: 'Um jogo de susto numa fábrica de brinquedos abandonada. A fita de vídeo e as mãos de brinquedo vêm de lá.',
-        dele: '[Onde a gente se conheceu.]',
+        dele: 'Onde a gente se conheceu.',
         icone: 'fita',
       },
     ],
@@ -1073,7 +1087,7 @@ window.CONTEUDO = {
     // artista de cada uma (titulo '' = sem esse cartão).
     musicas: {
       titulo: 'As músicas',
-      dele: '[As que tocaram enquanto você lia.]',   // opcional
+      dele: 'As que tocaram enquanto você lia.',   // opcional
     },
 
     // O cartão com os nomes dos amigos das cartas do chão ('' = sem ele).

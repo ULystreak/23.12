@@ -898,6 +898,7 @@ function LER_CEU() {
   return {
     bolsa: vis(document.querySelector('[data-acao="inventario"]')),
     disco: vis(document.getElementById('mini')),
+    titulo: vis(document.querySelector('.menu-memorias')) && document.querySelector('.menu-memorias').textContent,
     contador: vis(document.querySelector('.contador-rotulo')),
     pilula: !!document.querySelector('[data-acao="menu-ir"]'),
     pena: !!document.querySelector('[data-acao="resposta-abrir"]'),
@@ -911,7 +912,9 @@ function LER_CEU() {
 
 function conferirCeu(rotulo, a) {
   ok(a.bolsa && a.disco, `${rotulo}: a bolsa e o disco voltam (bolsa ${a.bolsa}, disco ${a.disco})`);
-  if (temContador(CONTEUDO)) ok(a.contador, `${rotulo}: o contador aparece no alto`);
+  const titulo = CONTEUDO.menu?.tituloCeu;
+  if (titulo) ok(a.titulo === titulo && !a.contador, `${rotulo}: o título ocupa o lugar do contador`);
+  else if (temContador(CONTEUDO)) ok(a.contador, `${rotulo}: o contador aparece no alto`);
   ok(!a.pilula && !a.pena && !a.antigo, `${rotulo}: sem a fileira do fim e sem nada do menu antigo (pílula ${a.pilula}, pena ${a.pena}, antigo ${a.antigo})`);
   ok(a.comMundo ? a.pontos && !a.desenho : a.desenho, `${rotulo}: o yin-yang está no céu (3D ${a.comMundo}, pontos ${a.pontos}, SVG ${a.desenho})`);
   ok(a.hora === 'noite', `${rotulo}: a hora é a noite (${a.hora})`);
@@ -936,12 +939,24 @@ async function ceuVariante(extra) {
   });
 }
 
-/** (b) A entrada fria: ?cena=menu monta o contador e o céu sem passar pelo fim. */
+/** (b) Entrada direta no céu, com retorno do livro e acesso aos capítulos. */
 async function ceuFrio() {
   await sessao('céu frio', { cena: 'menu', vp: 'iphone-safari', params: NO_CEU }, async (s) => {
     await s.esperarEtapa('menu:menu', 30000);
     await pausa(5000);
     conferirCeu('céu frio', await s.page.evaluate(LER_CEU));
+    await s.acionar('.livro-preto');
+    await s.page.locator('.misterio-pagina:not([inert])').waitFor({ timeout: 8000 });
+    await s.acionar('.misterio-fechar');
+    await s.page.locator('.misterio').waitFor({ state: 'detached', timeout: 8000 });
+    await s.acionar('[data-acao="revisitar"]');
+    const destinos = await s.page.locator('.menu-viagem[open] a').evaluateAll(
+      links => links.map(link => new URL(link.href).searchParams.get('cena')),
+    );
+    ok(destinos.includes('inicio') && destinos.includes('final'), 'céu frio: atalhos para o começo e a última carta');
+    await s.acionar('.viagem-voltar');
+    ok(!await s.page.locator('.menu-viagem').isVisible() && (await s.estado()).cena === 'menu',
+      'céu frio: volta aos livros sem sair do céu');
     semErro(s, 'céu frio');
   });
 }
