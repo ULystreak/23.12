@@ -231,9 +231,9 @@ async function agir(s, etapa, { curto = 6000 } = {}) {
         const e = await s.estado().catch(() => ({}));
         if (e.cena !== 'cartas' || !['assistindo', 'escolhendo'].includes(e.etapa)) return;
         if (e.etapa === 'assistindo') {
-          await tentar(() => s.acionar('[data-acao="fechar-carta"]', 1500));
-          await tentar(() => s.acionar('[data-acao="voz-fechar"]', 1500));
-          await tentar(() => esperarAgora(s, 'cartas:escolhendo', 20000));
+          // Há só um visor por vez. Esperar pelo outro perde a volta ao chão nos cliques rápidos.
+          await tentar(() => s.acionar('[data-acao="fechar-carta"], [data-acao="voz-fechar"]', 3000));
+          await tentar(() => esperarAgora(s, 'cartas:escolhendo', 2500));
         } else {
           const abriuAlguma = await s.page.evaluate(() => !!document.querySelector('[data-acao="carta-chao"]:not([data-estado="fechada"])'));
           if (abriuAlguma) await tentar(() => s.acionar('[data-acao="seguir-cartas"]', curto));
@@ -244,6 +244,20 @@ async function agir(s, etapa, { curto = 6000 } = {}) {
       return;
     case 'carta-espera':
       await tentar(() => s.tocarCentro());
+      // A última carta pode pedir movimento depois do toque. Simula três trancos.
+      if (s.perfil.toque && (await s.estado()).cena === 'final') {
+        await pausa(350);
+        if ((await s.estado()).etapa === 'carta-espera') {
+          for (let i = 0; i < 3; i++) {
+            await s.page.evaluate(() => {
+              const evento = new Event('devicemotion');
+              evento.acceleration = { x: 20, y: 0, z: 0 };
+              window.dispatchEvent(evento);
+            });
+            await pausa(150);
+          }
+        }
+      }
       return;
     case 'convite':
       await s.acionar('[data-acao="comecar"]', 10000);
@@ -694,7 +708,11 @@ const casos = {
 
   /** 9. O capítulo poppy não carrega e um ouvinte de quadro quebra: o mundo segue e a carta pula o capítulo. */
   async quebra() {
-    const preparar = (page) => page.route('**/js/capitulos/poppy.js', (rota) => rota.fulfill({ status: 404, contentType: 'text/plain; charset=utf-8', body: '404' }));
+    let interceptou = false;
+    const preparar = (page) => page.route(url => url.pathname.endsWith('/js/capitulos/poppy.js'), (rota) => {
+      interceptou = true;
+      return rota.fulfill({ status: 404, contentType: 'text/plain; charset=utf-8', body: '404' });
+    });
     const roteiro = ATE_FIM.filter((p) => !CAPITULO_POPPY.includes(p));
     await sessao('quebra', { vp: 'celular', params: { rapido: 6 }, preparar }, async (s) => {
       await percorrer(s, 'final:fim', async (passo) => {
@@ -713,6 +731,7 @@ const casos = {
         ok(n > 10, `quebra: com um ouvinte de quadro lançando exceção, ${n} quadros em 500 ms (mais de 10: o mundo não para)`);
       }, 90000, roteiro);
       const h = await historico(s);
+      ok(interceptou, 'quebra: o pedido do capítulo poppy recebeu o 404 simulado');
       const pulou = !h.some((p) => CAPITULO_POPPY.includes(p));
       ok(h.includes('final:fim') && pulou, `quebra: chegou a final:fim pulando o capítulo poppy${pulou ? '' : ' (mas ele apareceu no histórico)'}`);
       await foto(s, 'quebra-fim');

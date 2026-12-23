@@ -323,7 +323,7 @@ window.CONTEUDO = {
         titulo: 'The First Time',
         artista: 'Damiano David',
         arquivo: 'assets/music/the-first-time.mp3',
-        capa: '',
+        capa: 'assets/music/the-first-time.png',
       },
       {
         titulo: 'Hotel Room Service (FNZ Remix)',
