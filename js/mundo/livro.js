@@ -157,9 +157,6 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
   botao.onpointerup = botao.onpointercancel = e => { inicio = null; if (e.pointerType !== 'mouse') sair(); };
   botao.onfocus = () => { if (botao.matches(':focus-visible')) realcar(1); };
   botao.onblur = sair;
-  const frase = botao.parentElement.querySelector('.livro-citacao');
-  const ponta = new T.Vector3();
-  const baseFita = marcador.position.y + pos.getY(pos.count-1);
   // A arte usa a resolução da tela mesmo quando a GPU reduz o canvas.
   // A perspectiva CSS tem o mesmo centro e distância focal da câmera 3D.
   const frente = document.createElement('span');
@@ -213,16 +210,6 @@ export function criarLivro(mundo, botao, capa, indice, calmo, { lombada = 0x700f
     const vidro = 68 - estado.x*42 + Math.sin(t*.85)*14;
     reflexo.style.transform = 'translateX(' + (-vidro * 120 / 220) + '%)';
     marcador.rotation.z = .09*Math.sin(t*1.36-.7);
-    if (frase) {
-      // Projeta a ponta da fita no mesmo quadro, sem medir o DOM durante o voo.
-      // Durante a entrada a frase acompanha apenas a subida, sem encolher.
-      ponta.fromBufferAttribute(pos, pos.count-1)
-        .applyQuaternion(marcador.quaternion).add(marcador.position)
-        .applyQuaternion(livro.quaternion).multiplyScalar(livro.scale.x).add(livro.position);
-      const delta = (ponta.y * livro.position.z / ponta.z - livro.position.y) / escala;
-      const y = largura * (-subida - estado.entrada * (delta - baseFita * estado.entrada));
-      frase.style.translate = '0 ' + y.toFixed(2) + 'px';
-    }
     u.tempo.value = t;
     u.cursor.value.set(estado.x,estado.y);
     u.brilho.value = estado.hover;

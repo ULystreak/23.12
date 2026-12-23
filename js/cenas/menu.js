@@ -244,14 +244,26 @@ function abrirMisterio(botao, livro, calmo, som, ampliar) {
 function montarLivros(secao, livros, calmo, mundo, som) {
   if (!livros?.length) return;
   const foto = el('img', { alt: '' });
+  const texto = el('div', 'livro-mensagem');
+  const leitura = el('div', 'livro-leitura', [foto, texto]);
+  const fechar = el('button', { type: 'button', 'aria-label': 'Fechar', texto: '×' });
   const visor = el('dialog', { class: 'livro-visor', 'aria-label': 'Capa ampliada' }, [
-    foto, el('button', { type: 'button', 'aria-label': 'Fechar', texto: '×' }),
+    leitura, fechar,
   ]);
-  visor.addEventListener('click', () => visor.close());
-  function ampliar(src, alt) {
+  visor.addEventListener('click', e => {
+    if (texto.hidden || e.target === fechar || e.target === visor) visor.close();
+  });
+  function ampliar(src, alt, livro) {
+    const mensagem = livro?.mensagem;
+    texto.hidden = !mensagem;
+    texto.replaceChildren(...(mensagem ? mensagem.split('\n\n').map(t => el('p', { texto: t })) : []));
+    visor.classList.toggle('com-mensagem', !!mensagem);
+    visor.setAttribute('aria-label', mensagem ? livro.titulo || alt : 'Capa ampliada');
+    leitura.tabIndex = mensagem ? 0 : -1;
     foto.src = src;
     foto.alt = alt || '';
     visor.showModal();
+    leitura.scrollTop = 0;
   }
   secao.append(visor);
   const lados = ['esquerda', 'direita', 'centro'].map((lado) => {
@@ -260,7 +272,7 @@ function montarLivros(secao, livros, calmo, mundo, som) {
     return grupo;
   });
   livros.forEach((livro, i) => {
-    const { imagem, foco, alt, titulo, fita, citacao } = livro;
+    const { imagem, foco, alt, titulo, fita } = livro;
     const misterio = livro.tema === 'misterio';
     const capa = el('img', { alt: '', draggable: 'false', style: { objectPosition: foco || 'center' } });
     const volume = el('span', 'livro-volume', [
@@ -279,7 +291,7 @@ function montarLivros(secao, livros, calmo, mundo, som) {
       class: misterio ? 'livro livro-preto' : 'livro', type: 'button', 'aria-label': misterio ? 'Abrir livro misterioso' : 'Ampliar capa — ' + (titulo || alt), 'aria-haspopup': 'dialog',
       onclick() {
         if (misterio) return abrirMisterio(botao, livro, calmo, som, ampliar);
-        ampliar(capa.currentSrc || capa.src, alt);
+        ampliar(capa.currentSrc || capa.src, alt, livro);
       },
     }, volume);
     if (livro.tema === 'yourname') {
@@ -298,11 +310,6 @@ function montarLivros(secao, livros, calmo, mundo, som) {
     }
     if (fita) botao.style.setProperty('--fita-livro', fita);
     const conjunto = el('div', 'livro-conjunto', botao);
-    if (citacao) {
-      const frase = el('blockquote', { class: 'livro-citacao', id: 'citacao-' + i, texto: '“' + citacao + '”' });
-      botao.setAttribute('aria-describedby', frase.id);
-      conjunto.append(frase);
-    }
     conjunto.style.order = i;
     capa.onload = async () => {
       lados[misterio ? 2 : i % 2].append(conjunto);

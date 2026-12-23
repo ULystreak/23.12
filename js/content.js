@@ -985,13 +985,48 @@ window.CONTEUDO = {
   menu: {
     tituloCeu: 'coisas que eu pra sempre vou lembrar de voce',
     livros: [
-      { titulo: 'Black Clover', imagem: 'assets/images/livro-01.png', imagemLeve: 'assets/images/livro-01.webp', foco: '8% 50%', alt: 'Asta com asas negras sob um céu vermelho' },
+      {
+        titulo: 'Black Clover', imagem: 'assets/images/livro-01.png', imagemLeve: 'assets/images/livro-01.webp',
+        foco: '8% 50%', alt: 'Asta com asas negras sob um céu vermelho',
+        mensagem: `oi gatinha... acho que ainda tenho algumas coisinhas pra falar sobre voce
+
+e dessa vez vou tentar explicar um pouquinho do que sinto por voce de uma forma diferente...
+
+voce é determinada como o asta quando diz que vai se tornar o rei mago
+linda como as rosas azuis da charlotte
+forte como a mereoleona, até mesmo nos dias em que voce acha que nao é
+e um pouquinho teimosa como a noelle quando tenta esconder o que sente pelo asta kkkkk
+
+voce tem a capacidade de transformar qualquer lugar em um lar, assim como os touros negros fizeram com cada um daqueles que um dia se sentiram deslocados no mundo
+
+e se eu tivesse a magia espacial do finral, provavelmente gastaria toda a minha mana só pra poder te dar um abraço antes de dormir
+
+se eu tivesse a magia do tempo do julius, guardaria cada segundo que passei ao seu lado, só pra poder viver tudo outra vez
+
+e mesmo que eu tivesse a antimagia do asta, duvido muito que conseguiria anular o efeito que voce tem sobre mim...
+
+sabe gatinha, em black clover dizem que as três folhas de um trevo representam a fé, a esperança e o amor, e que na quarta folha reside a boa sorte.
+
+e eu acho engraçado isso...
+
+porque eu nunca precisei encontrar um trevo de quatro folhas pra me sentir o cara mais sortudo do mundo.
+
+eu só precisei encontrar voce.
+
+e assim como um grimório vai preenchendo suas páginas conforme seu dono cresce e vive novas experiências, espero que a gente ainda tenha muitas páginas em branco pra preencher juntos.
+
+e se algum dia me perguntarem qual foi a magia mais bonita que eu já presenciei...
+
+vou falar sobre o dia em que voce entrou na minha vida e, sem precisar de um único feitiço, mudou tudo em mim.
+
+eu te amo, minha gatinha. 🍀`,
+      },
       {
         imagem: 'assets/images/livro-02.png', imagemLeve: 'assets/images/livro-02.webp',
         alt: 'O Morro dos Ventos Uivantes, de Emily Brontë',
         lombada: 0x006479,
         fita: '#359eff',
-        citacao: 'Ela é mais eu do que eu mesmo. Seja qual for a matéria de que as nossas almas são feitas, a minha e a dela são iguais...',
+        mensagem: '“Ela é mais eu do que eu mesmo. Seja qual for a matéria de que as nossas almas são feitas, a minha e a dela são iguais...”',
       },
       {
         titulo: 'Charlotte', tema: 'charlotte',
@@ -999,12 +1034,49 @@ window.CONTEUDO = {
         foco: '79% 100%', zoom: 1.17,
         alt: 'Nao Tomori, de Charlotte, sob o céu estrelado',
         lombada: 0x253e87, fita: '#8edcff',
+        mensagem: `sabe amor, se eu pudesse escolher qualquer habilidade de charlotte, acho que eu escolheria a do shunsuke só pra poder voltar no tempo e te conhecer de novo
+
+queria sentir pela primeira vez aquele friozinho na barriga quando a gente conversava, sem imaginar o quanto voce ainda ia se tornar importante pra mim
+
+e assim como a tomori, que vivia com aquela camerazinha gravando tudo, eu queria poder guardar cada risadinha sua, cada bobeirinha que voce fala e principalmente aqueles momentos em que voce é simplesmente voce
+
+mas sabe uma coisa que eu fico pensando?
+
+se um dia eu perdesse todas as minhas memórias igual ao yuu, será que eu me apaixonaria por voce de novo?
+
+acho que sim...
+
+até porque com essa minha memória de peixe eu já esqueço um monte de coisa e continuo me apaixonando por voce todos os dias kkkkk
+
+e se isso acontecesse, espero que voce tenha um pouquinho de paciencia comigo e me conte toda a nossa história desde o comecinho
+eu te amo, minha gatinha. ❤️`,
       },
       {
         titulo: 'your name.', tema: 'yourname',
         imagem: 'assets/images/livro-04.png', imagemLeve: 'assets/images/livro-04.webp',
         alt: 'Taki e Mitsuha sob as duas caudas do cometa em Your Name',
         lombada: 0x155093, fita: '#ed163b',
+        mensagem: `sabe gatinha... as vezes eu fico pensando em quantas coisinhas tiveram que acontecer na minha vida e na sua pra que a gente se conhecesse
+
+e se eu tivesse feito uma escolha diferente naquele dia? sera que a gente ainda teria se encontrado?
+
+eu gosto de acreditar que sim...
+
+gosto de pensar que assim como o taki e a mitsuha, a gente tem aquele fiozinho vermelho amarrado no dedo, que mesmo se enrolando, se esticando e dando alguns nozinhos pelo caminho, sempre acabaria levando um até o outro
+
+e sabe aquela cena em que o taki tinha a oportunidade de escrever o nome dele na mão da mitsuha e acabou escrevendo eu te amo?
+
+eu provavelmente faria a mesma coisa kkkkk
+
+mas acho que ia aproveitar a sua outra mão pra escrever meu nome também, só pra garantir né amor
+
+e se um dia eu acordasse com aquela sensação de que estou procurando por alguem, sem nem mesmo saber quem...
+
+espero que em algum lugar do mundo voce também esteja me procurando
+
+e que quando a gente se encontrasse de novo naquela escadaria, eu tivesse a oportunidade de me apaixonar por voce pela primeira vez, mais uma vez.
+
+eu te amo larissa, nessa vida e em todas as outras em que eu tiver a sorte de te encontrar. 🧵❤️`,
       },
       {
         tema: 'misterio', imagem: 'assets/images/livro-misterio.svg',

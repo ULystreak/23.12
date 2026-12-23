@@ -86,8 +86,7 @@ html[data-cena="menu"] #letra { opacity: 0; }
   animation: none;
 }
 .livro-webgl .livro-volume { visibility: hidden; }
-html:not(.reduzido) .livro:not(.livro-webgl) .livro-volume,
-html:not(.reduzido) .livro:not(.livro-webgl) + .livro-citacao {
+html:not(.reduzido) .livro:not(.livro-webgl) .livro-volume {
   animation: livro-levitar 4.6s ease-in-out infinite alternate;
 }
 @keyframes livro-levitar { from { translate: 0 calc(var(--largura) * .07); } to { translate: 0 calc(var(--largura) * -.07); } }
@@ -177,6 +176,34 @@ html.reduzido .livro { animation: none; }
 }
 .livro-visor::backdrop { background: #030617ce; backdrop-filter: blur(9px); }
 .livro-visor img { width: 100%; max-height: 84vh; object-fit: contain; }
+.livro-visor.com-mensagem {
+  width: min(92vw, 660px);
+  overflow: hidden;
+  cursor: auto;
+  background: #120e19;
+  border-color: #d5a67888;
+}
+.com-mensagem .livro-leitura {
+  max-height: 86vh;
+  max-height: 86dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: #b88d67 transparent;
+  scrollbar-width: thin;
+}
+.com-mensagem img { max-height: 48vh; }
+.livro-mensagem {
+  padding: clamp(24px, 5vw, 44px);
+  padding-right: 54px;
+  color: #f6e9de;
+  font: 600 clamp(17px, 2.6vw, 20px)/1.65 var(--fonte-mao);
+  text-align: left;
+  white-space: pre-line;
+  user-select: text;
+}
+.livro-mensagem p + p { margin-top: 1em; }
+.livro-mensagem p:first-child, .livro-mensagem p:last-child { color: #ffda9c; }
 .livro-visor button {
   position: absolute;
   top: 6px;
@@ -245,36 +272,12 @@ html.reduzido .livro { animation: none; }
   position: relative;
   display: grid;
 }
-.livro-citacao {
-  position: absolute;
-  top: calc(100% + var(--largura) * .31 + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(25vw, clamp(228px, var(--largura) * 1.68, 284px));
-  margin: 0;
-  font: 400 clamp(14px, var(--largura) * .1, 17px)/1.32 'Josefin Sans', sans-serif;
-  text-align: center;
-  text-wrap: balance;
-  color: #beebff;
-  text-shadow: 0 0 2px #76ceff99, 0 0 7px #168cffad, 0 0 15px #0873f657;
-  pointer-events: none;
-}
 @media (max-width: 740px) and (orientation: portrait) {
   .livros {
     --largura: min(19vw, calc(var(--tela) * .115));
     gap: calc(min(var(--tela) * .44, 355px) - var(--largura) / .71);
     --distancia: 36vw;
   }
-  .livro-citacao {
-    width: min(43vw, 184px);
-    left: auto;
-    right: calc(var(--largura) * .5 + var(--distancia) - 46vw);
-    transform: none;
-    top: max(calc(100% + var(--largura) * .32 + 5px), calc(50% + min(23vw, var(--tela) * .15) + 8px));
-  }
-}
-@media (max-height: 520px) {
-  .livro-citacao { width: min(31vw, 208px); font-size: 13px; }
 }
 
 /* O contador continua na última carta. No céu, o título ocupa o alto. */
@@ -331,16 +334,6 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
 }
 @media (max-height: 665px) and (orientation: landscape) {
   .livros { --largura: calc(var(--tela) * .14); }
-  .livro-citacao {
-    left: calc(50% - var(--distancia));
-    top: calc(50% + var(--tela) * .175);
-    width: min(47vw, var(--tela) * .62);
-    font-size: clamp(12px, 2.55vh, 14px);
-    line-height: 1.16;
-  }
-}
-@media (orientation: landscape) and (max-height: 350px) {
-  .livro-citacao { width: calc(var(--tela) * .5); font-size: 11px; }
 }
 
 .livro-arte {
@@ -400,7 +393,6 @@ html[data-cena="menu"] #palco:has(.menu-memorias) .contador { visibility: hidden
 .livro-yourname path + path { stroke: #bf1238; stroke-width: 1; }
 @media (min-height: 666px) and (max-height: 810px) and (orientation: landscape) {
   .livros { --largura: calc(var(--tela) * .135); }
-  .livro-citacao { width: min(30vw, 260px); }
 }
 
 /* O livro fechado acompanha a segunda fileira. */
